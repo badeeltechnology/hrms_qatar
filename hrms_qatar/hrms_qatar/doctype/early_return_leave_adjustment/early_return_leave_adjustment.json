@@ -83,7 +83,7 @@
    "fieldname": "leave_adjustment",
    "fieldtype": "Link",
    "label": "Leave Adjustment",
-   "options": "Leave Allocation",
+   "options": "Leave Adjustment",
    "read_only": 1
   }
  ],

@@ -11,7 +11,11 @@ from hrms.hr.doctype.leave_application.leave_application import (
 	get_leave_details,
 	get_number_of_leave_days,
 )
-from hrms.hr.utils import validate_active_employee, set_employee_name
+from hrms.hr.utils import set_employee_name, validate_active_employee
+from hrms.hr.doctype.leave_application.leave_application import (
+	get_leave_allocation_records,
+	is_lwp,
+)
 
 
 class VacationRequest(Document):
@@ -26,24 +30,13 @@ class VacationRequest(Document):
 		self.set_expected_rejoining_date()
 		self.set_last_rejoining_date()
 
-	def set_expected_rejoining_date(self):
-		"""Set expected rejoining date as to_date + 1"""
-		if self.to_date:
-			self.expected_rejoining_date = add_days(self.to_date, 1)
-
-	def set_last_rejoining_date(self):
-		"""Fetch last rejoining date from Employee Rejoining or opening balance"""
-		from hrms_qatar.hrms_qatar.doctype.employee_rejoining.employee_rejoining import (
-			get_last_rejoining_date,
-		)
-		self.last_rejoining_date = get_last_rejoining_date(self.employee)
-
 	def on_submit(self):
 		if self.status in ["Open", "Cancelled"]:
-			frappe.throw(_("Only Vacation Requests with status 'Approved' and 'Rejected' can be submitted"))
+			frappe.throw(_("Only Approved or Rejected Vacation Requests can be submitted"))
 
-		# Only create leave applications if approved
 		if self.status == "Approved":
+			self.validate_leave_balance()
+			self.validate_overlapping_applications()
 			self.create_leave_applications()
 
 	def before_cancel(self):
@@ -51,6 +44,17 @@ class VacationRequest(Document):
 
 	def on_cancel(self):
 		self.cancel_leave_applications()
+
+	def set_expected_rejoining_date(self):
+		if self.to_date:
+			self.expected_rejoining_date = add_days(self.to_date, 1)
+
+	def set_last_rejoining_date(self):
+		from hrms_qatar.hrms_qatar.doctype.employee_rejoining.employee_rejoining import (
+			get_last_rejoining_date,
+		)
+
+		self.last_rejoining_date = get_last_rejoining_date(self.employee)
 
 	def validate_dates(self):
 		if self.from_date and self.to_date and getdate(self.to_date) < getdate(self.from_date):
@@ -62,97 +66,109 @@ class VacationRequest(Document):
 
 		for row in self.leave_details:
 			if getdate(row.to_date) < getdate(row.from_date):
-				frappe.throw(
-					_("Row {0}: To Date cannot be before From Date").format(row.idx)
-				)
-			# Validate dates are within vacation period
+				frappe.throw(_("Row {0}: To Date cannot be before From Date").format(row.idx))
+
 			if getdate(row.from_date) < getdate(self.from_date) or getdate(row.to_date) > getdate(self.to_date):
 				frappe.throw(
-					_("Row {0}: Leave dates must be within the vacation period ({1} to {2})").format(
+					_("Row {0}: Leave dates must be within vacation period ({1} to {2})").format(
 						row.idx, self.from_date, self.to_date
 					)
 				)
 
 	def validate_date_continuity(self):
-		"""Validate that leave details cover the entire vacation period without gaps or overlaps"""
 		if not self.leave_details:
 			return
 
-		# Sort leave details by from_date
 		sorted_details = sorted(self.leave_details, key=lambda x: getdate(x.from_date))
 
-		# Check first row starts at vacation from_date
 		if getdate(sorted_details[0].from_date) != getdate(self.from_date):
-			frappe.throw(
-				_("Leave breakdown must start from {0}").format(self.from_date)
-			)
+			frappe.throw(_("Leave breakdown must start from {0}").format(self.from_date))
 
-		# Check last row ends at vacation to_date
 		if getdate(sorted_details[-1].to_date) != getdate(self.to_date):
-			frappe.throw(
-				_("Leave breakdown must end at {0}").format(self.to_date)
-			)
+			frappe.throw(_("Leave breakdown must end at {0}").format(self.to_date))
 
-		# Check continuity (no gaps or overlaps)
 		for i in range(1, len(sorted_details)):
-			prev_to_date = getdate(sorted_details[i - 1].to_date)
-			curr_from_date = getdate(sorted_details[i].from_date)
-			expected_from_date = add_days(prev_to_date, 1)
+			prev_to = getdate(sorted_details[i - 1].to_date)
+			curr_from = getdate(sorted_details[i].from_date)
+			expected = add_days(prev_to, 1)
 
-			if curr_from_date != expected_from_date:
+			if curr_from != expected:
 				frappe.throw(
-					_("Row {0}: From Date should be {1} to maintain continuity with previous row").format(
-						sorted_details[i].idx, expected_from_date
+					_("Row {0}: From Date should be {1} to maintain continuity").format(
+						sorted_details[i].idx, expected
 					)
 				)
 
 	def calculate_total_days(self):
-		"""Calculate total vacation days and days for each leave detail row"""
-		total_days = 0
+		total = 0
 		for row in self.leave_details:
-			days = get_number_of_leave_days(
-				self.employee,
-				row.leave_type,
-				row.from_date,
-				row.to_date,
-				half_day=0,
-				half_day_date=None,
+			row.days = get_number_of_leave_days(
+				self.employee, row.leave_type, row.from_date, row.to_date
 			)
-			row.days = days
-			total_days += days
-
-		self.total_days = total_days
+			total += row.days
+		self.total_days = total
 
 	def update_leave_balances(self):
-		"""Update leave balance for each row"""
 		for row in self.leave_details:
-			balance = get_leave_balance_on(
-				self.employee,
-				row.leave_type,
-				row.from_date,
-				to_date=row.to_date,
+			row.leave_balance = flt(
+				get_leave_balance_on(self.employee, row.leave_type, row.from_date, to_date=row.to_date)
 			)
-			row.leave_balance = flt(balance)
+
+	def validate_leave_balance(self):
+		for row in self.leave_details:
+			if is_lwp(row.leave_type):
+				continue
+
+			balance = get_leave_balance_on(
+				self.employee, row.leave_type, row.from_date, to_date=row.to_date
+			)
+			if flt(row.days) > flt(balance):
+				frappe.throw(
+					_("Row {0}: Insufficient leave balance for {1}. Available: {2}, Required: {3}").format(
+						row.idx, row.leave_type, balance, row.days
+					)
+				)
+
+	def validate_overlapping_applications(self):
+		for row in self.leave_details:
+			overlapping = frappe.db.sql(
+				"""
+				SELECT name, from_date, to_date
+				FROM `tabLeave Application`
+				WHERE employee = %s
+					AND docstatus < 2
+					AND status IN ('Open', 'Approved')
+					AND (from_date BETWEEN %s AND %s OR to_date BETWEEN %s AND %s
+						OR %s BETWEEN from_date AND to_date)
+				""",
+				(self.employee, row.from_date, row.to_date, row.from_date, row.to_date, row.from_date),
+				as_dict=True,
+			)
+
+			if overlapping:
+				frappe.throw(
+					_("Row {0}: Leave Application {1} already exists for overlapping dates").format(
+						row.idx, overlapping[0].name
+					)
+				)
 
 	def create_leave_applications(self):
-		"""Create Leave Applications for each leave detail row"""
 		for row in self.leave_details:
-			leave_application = frappe.new_doc("Leave Application")
-			leave_application.employee = self.employee
-			leave_application.leave_type = row.leave_type
-			leave_application.from_date = row.from_date
-			leave_application.to_date = row.to_date
-			leave_application.description = self.description
-			leave_application.leave_approver = self.leave_approver
-			leave_application.status = "Approved"
-			leave_application.posting_date = self.posting_date
-			leave_application.follow_via_email = 0
-			leave_application.flags.ignore_permissions = True
-			leave_application.insert()
-			leave_application.submit()
-
-			# Update the row with created leave application
-			row.db_set("leave_application", leave_application.name)
+			leave = frappe.new_doc("Leave Application")
+			leave.employee = self.employee
+			leave.leave_type = row.leave_type
+			leave.from_date = row.from_date
+			leave.to_date = row.to_date
+			leave.description = self.description
+			leave.leave_approver = self.leave_approver
+			leave.status = "Approved"
+			leave.posting_date = self.posting_date
+			leave.follow_via_email = 0
+			leave.flags.ignore_permissions = True
+			leave.insert()
+			leave.save()
+			leave.submit()
+			row.db_set("leave_application", leave.name)
 
 		frappe.msgprint(
 			_("Created {0} Leave Application(s)").format(len(self.leave_details)),
@@ -161,104 +177,81 @@ class VacationRequest(Document):
 		)
 
 	def cancel_leave_applications(self):
-		"""Cancel all linked Leave Applications"""
+		count = 0
 		for row in self.leave_details:
 			if row.leave_application:
-				leave_application = frappe.get_doc("Leave Application", row.leave_application)
-				if leave_application.docstatus == 1:
-					leave_application.flags.ignore_permissions = True
-					leave_application.cancel()
+				doc = frappe.get_doc("Leave Application", row.leave_application)
+				if doc.docstatus == 1:
+					doc.flags.ignore_permissions = True
+					doc.cancel()
+					count += 1
 
-		frappe.msgprint(
-			_("Cancelled {0} Leave Application(s)").format(len(self.leave_details)),
-			alert=True,
-			indicator="orange",
-		)
+		if count:
+			frappe.msgprint(
+				_("Cancelled {0} Leave Application(s)").format(count), alert=True, indicator="orange"
+			)
 
 
 @frappe.whitelist()
 def get_employee_leave_balance(employee, date=None):
-	"""Get leave balance details for an employee"""
 	if not date:
 		date = frappe.utils.nowdate()
-
-	leave_details = get_leave_details(employee, date)
-	return leave_details
+	return get_leave_details(employee, date)
 
 
 @frappe.whitelist()
 def calculate_leave_days(employee, leave_type, from_date, to_date):
-	"""Calculate number of leave days for given date range"""
-	days = get_number_of_leave_days(
-		employee,
-		leave_type,
-		from_date,
-		to_date,
-		half_day=0,
-		half_day_date=None,
-	)
+	days = get_number_of_leave_days(employee, leave_type, from_date, to_date)
 	balance = get_leave_balance_on(employee, leave_type, from_date, to_date=to_date)
 	return {"days": days, "balance": balance}
 
 
 @frappe.whitelist()
 def get_document_expiry_status(employee, to_date):
-	"""
-	Fetch document expiry status for an employee based on HRMS Qatar Settings.
-	Returns list of documents with their expiry status.
-	"""
 	if not employee or not to_date:
 		return []
 
 	to_date = getdate(to_date)
 	today = getdate(frappe.utils.nowdate())
 
-	# Get settings
 	settings = frappe.get_single("HRMS Qatar Settings")
 	if not settings.document_expiry_checks:
 		return []
 
-	# Get employee data
 	employee_doc = frappe.get_doc("Employee", employee)
+	result = []
 
-	document_status = []
 	for check in settings.document_expiry_checks:
 		expiry_date = employee_doc.get(check.employee_field)
 
 		if not expiry_date:
-			# Field has no value
-			document_status.append({
+			result.append({
 				"document_name": check.label,
 				"expiry_date": None,
 				"status": "Valid",
-				"remarks": "No expiry date set"
+				"remarks": "No expiry date set",
 			})
 			continue
 
 		expiry_date = getdate(expiry_date)
 		alert_days = check.alert_days_before or 0
 
-		# Calculate status
 		if expiry_date < today:
-			status = "Expired"
-			remarks = "Already expired"
+			status, remarks = "Expired", "Already expired"
 		elif expiry_date <= to_date:
 			status = "Expiring Soon"
-			days_diff = date_diff(expiry_date, today)
-			remarks = f"Expires in {days_diff} days (during vacation)"
+			remarks = f"Expires in {date_diff(expiry_date, today)} days (during vacation)"
 		elif alert_days > 0 and expiry_date <= add_days(to_date, alert_days):
 			status = "Expiring Soon"
-			days_diff = date_diff(expiry_date, today)
-			remarks = f"Expires in {days_diff} days (within alert period)"
+			remarks = f"Expires in {date_diff(expiry_date, today)} days (within alert period)"
 		else:
-			status = "Valid"
-			remarks = ""
+			status, remarks = "Valid", ""
 
-		document_status.append({
+		result.append({
 			"document_name": check.label,
 			"expiry_date": expiry_date,
 			"status": status,
-			"remarks": remarks
+			"remarks": remarks,
 		})
 
-	return document_status
+	return result

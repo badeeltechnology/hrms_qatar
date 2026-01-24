@@ -10,38 +10,72 @@ from frappe.utils import add_days, date_diff, flt, getdate
 class EmployeeRejoining(Document):
 	def validate(self):
 		self.set_expected_rejoining_date()
+		self.validate_actual_rejoining_date()
+		self.validate_duplicate_rejoining()
 		self.calculate_rejoining_status()
 
 	def on_submit(self):
 		if self.rejoining_status == "Late" and self.create_leave_for_late_days:
 			self.create_late_leave_application()
 		elif self.rejoining_status == "Early":
-			self.process_early_return()
+			self.cancel_attendance_for_unused_dates()
+			self.create_leave_adjustments()
+			self.add_comment_to_vacation_request()
 
 	def on_cancel(self):
-		self.cancel_leave_application()
+		if self.leave_application:
+			doc = frappe.get_doc("Leave Application", self.leave_application)
+			if doc.docstatus == 1:
+				doc.flags.ignore_permissions = True
+				doc.cancel()
+
 		if self.rejoining_status == "Early":
-			self.restore_cancelled_attendance()
 			self.cancel_early_return_adjustments()
+			self.recreate_attendance_for_unused_dates()
 
 	def set_expected_rejoining_date(self):
-		"""Set expected rejoining date from vacation request"""
 		if self.vacation_request and not self.expected_rejoining_date:
-			vacation_to_date = frappe.db.get_value(
-				"Vacation Request", self.vacation_request, "to_date"
+			to_date = frappe.db.get_value("Vacation Request", self.vacation_request, "to_date")
+			if to_date:
+				self.expected_rejoining_date = add_days(to_date, 1)
+
+	def validate_actual_rejoining_date(self):
+		if not self.vacation_request or not self.actual_rejoining_date:
+			return
+
+		from_date = frappe.db.get_value("Vacation Request", self.vacation_request, "from_date")
+		if from_date and getdate(self.actual_rejoining_date) <= getdate(from_date):
+			frappe.throw(
+				_("Actual Rejoining Date must be after vacation start date ({0})").format(
+					frappe.format(from_date, {"fieldtype": "Date"})
+				)
 			)
-			if vacation_to_date:
-				self.expected_rejoining_date = add_days(vacation_to_date, 1)
+
+	def validate_duplicate_rejoining(self):
+		if not self.vacation_request:
+			return
+
+		existing = frappe.db.exists(
+			"Employee Rejoining",
+			{
+				"vacation_request": self.vacation_request,
+				"docstatus": ["<", 2],
+				"name": ["!=", self.name],
+			},
+		)
+		if existing:
+			frappe.throw(
+				_("Employee Rejoining {0} already exists for Vacation Request {1}").format(
+					existing, self.vacation_request
+				)
+			)
 
 	def calculate_rejoining_status(self):
-		"""Calculate if employee rejoined on time, early, or late"""
 		if not self.expected_rejoining_date or not self.actual_rejoining_date:
 			return
 
 		expected = getdate(self.expected_rejoining_date)
 		actual = getdate(self.actual_rejoining_date)
-
-		# Reset both fields
 		self.days_late = 0
 		self.days_early = 0
 
@@ -54,25 +88,11 @@ class EmployeeRejoining(Document):
 		else:
 			self.rejoining_status = "On Time"
 
-	def process_early_return(self):
-		"""Process early return: cancel attendance and create leave adjustments"""
-		# Cancel attendance for unused dates
-		self.cancel_attendance_for_unused_dates()
-
-		# Create leave adjustments
-		self.create_leave_adjustments()
-
-		# Add comments to vacation request
-		self.add_comment_to_vacation_request()
-
 	def cancel_attendance_for_unused_dates(self):
-		"""Cancel attendance records for unused vacation dates"""
 		if not self.vacation_request:
 			return
 
-		# Get attendance records between actual rejoining date and expected (exclusive)
-		# These are the unused vacation dates where attendance was marked as "On Leave"
-		attendance_records = frappe.get_all(
+		records = frappe.get_all(
 			"Attendance",
 			filters=[
 				["employee", "=", self.employee],
@@ -80,110 +100,105 @@ class EmployeeRejoining(Document):
 				["attendance_date", "<", self.expected_rejoining_date],
 				["docstatus", "=", 1],
 			],
-			fields=["name", "attendance_date", "status"],
+			pluck="name",
 		)
 
-		if not attendance_records:
-			return
+		for name in records:
+			doc = frappe.get_doc("Attendance", name)
+			doc.flags.ignore_permissions = True
+			doc.cancel()
+			doc.add_comment("Info", f"Cancelled due to early return. Employee Rejoining: {self.name}")
 
-		cancelled_count = 0
-		for record in attendance_records:
-			attendance = frappe.get_doc("Attendance", record.name)
-			attendance.flags.ignore_permissions = True
-			attendance.cancel()
-
-			# Add comment to attendance
-			frappe.get_doc(
-				{
-					"doctype": "Comment",
-					"comment_type": "Info",
-					"reference_doctype": "Attendance",
-					"reference_name": record.name,
-					"content": f"Cancelled due to early return from vacation. Employee Rejoining: {self.name}",
-				}
-			).insert(ignore_permissions=True)
-
-			cancelled_count += 1
-
-		if cancelled_count > 0:
+		if records:
 			frappe.msgprint(
-				_("Cancelled {0} Attendance record(s) for unused vacation dates").format(
-					cancelled_count
-				),
+				_("Cancelled {0} Attendance record(s)").format(len(records)),
 				alert=True,
 				indicator="orange",
 			)
 
-	def create_leave_adjustments(self):
-		"""Create Leave Allocation adjustments for early return based on HR input"""
+	def recreate_attendance_for_unused_dates(self):
 		if not self.early_return_adjustments:
 			return
 
-		adjustments_created = 0
+		count = 0
 		for row in self.early_return_adjustments:
-			if not row.adjustment_days or flt(row.adjustment_days) <= 0:
+			if not row.unused_from_date or not row.unused_to_date:
 				continue
 
-			# Skip LWP - no balance to restore
-			if row.is_lwp:
+			current_date = getdate(row.unused_from_date)
+			end_date = getdate(row.unused_to_date)
+
+			while current_date <= end_date:
+				existing = frappe.db.exists(
+					"Attendance",
+					{"employee": self.employee, "attendance_date": current_date, "docstatus": 1},
+				)
+				if not existing:
+					attendance = frappe.new_doc("Attendance")
+					attendance.employee = self.employee
+					attendance.attendance_date = current_date
+					attendance.status = "On Leave"
+					attendance.leave_type = row.leave_type
+					if row.leave_application:
+						attendance.leave_application = row.leave_application
+					attendance.flags.ignore_permissions = True
+					attendance.insert()
+					attendance.submit()
+					count += 1
+
+				current_date = add_days(current_date, 1)
+
+		if count:
+			frappe.msgprint(
+				_("Recreated {0} Attendance record(s)").format(count), alert=True, indicator="green"
+			)
+
+	def create_leave_adjustments(self):
+		if not self.early_return_adjustments:
+			return
+
+		count = 0
+		for row in self.early_return_adjustments:
+			if not row.adjustment_days or flt(row.adjustment_days) <= 0 or row.is_lwp:
 				continue
 
-			# Get employee's leave allocation for this leave type
 			allocation = self.get_current_leave_allocation(row.leave_type)
 			if not allocation:
 				frappe.msgprint(
-					_("No active Leave Allocation found for {0}. Skipping adjustment.").format(
-						row.leave_type
-					),
+					_("No active Leave Allocation found for {0}").format(row.leave_type),
 					alert=True,
 					indicator="yellow",
 				)
 				continue
 
-			# Update allocation by adding adjustment days
-			allocation_doc = frappe.get_doc("Leave Allocation", allocation)
-			new_leaves = flt(allocation_doc.new_leaves_allocated) + flt(row.adjustment_days)
+			adjustment = frappe.new_doc("Leave Adjustment")
+			adjustment.employee = self.employee
+			adjustment.leave_type = row.leave_type
+			adjustment.leave_allocation = allocation
+			adjustment.adjustment_type = "Allocate"
+			adjustment.leaves_to_adjust = flt(row.adjustment_days)
+			adjustment.posting_date = self.actual_rejoining_date
+			adjustment.reason_for_adjustment = f"Early return from vacation. Employee Rejoining: {self.name}"
+			adjustment.flags.ignore_permissions = True
+			adjustment.insert()
+			adjustment.submit()
 
-			allocation_doc.db_set("new_leaves_allocated", new_leaves)
-			allocation_doc.db_set("total_leaves_allocated", flt(allocation_doc.total_leaves_allocated) + flt(row.adjustment_days))
+			row.db_set("leave_adjustment", adjustment.name)
+			count += 1
 
-			# Add comment to allocation
-			frappe.get_doc(
-				{
-					"doctype": "Comment",
-					"comment_type": "Info",
-					"reference_doctype": "Leave Allocation",
-					"reference_name": allocation,
-					"content": f"Added {row.adjustment_days} days due to early return from vacation. Employee Rejoining: {self.name}",
-				}
-			).insert(ignore_permissions=True)
-
-			# Store reference to allocation
-			row.db_set("leave_adjustment", allocation)
-			adjustments_created += 1
-
-			# Add comment to leave application if exists
 			if row.leave_application:
-				frappe.get_doc(
-					{
-						"doctype": "Comment",
-						"comment_type": "Info",
-						"reference_doctype": "Leave Application",
-						"reference_name": row.leave_application,
-						"content": f"Unused days ({row.unused_from_date} to {row.unused_to_date}): {row.adjustment_days} days restored to leave balance. Employee Rejoining: {self.name}",
-					}
-				).insert(ignore_permissions=True)
+				frappe.get_doc("Leave Application", row.leave_application).add_comment(
+					"Info",
+					f"Unused days: {row.adjustment_days} restored via {adjustment.name}. Employee Rejoining: {self.name}",
+				)
 
-		if adjustments_created > 0:
+		if count:
 			frappe.msgprint(
-				_("Created {0} Leave Adjustment(s)").format(adjustments_created),
-				alert=True,
-				indicator="green",
+				_("Created {0} Leave Adjustment(s)").format(count), alert=True, indicator="green"
 			)
 
 	def get_current_leave_allocation(self, leave_type):
-		"""Get current active leave allocation for the employee and leave type"""
-		allocations = frappe.get_all(
+		allocation = frappe.get_all(
 			"Leave Allocation",
 			filters={
 				"employee": self.employee,
@@ -192,201 +207,118 @@ class EmployeeRejoining(Document):
 				"from_date": ["<=", self.actual_rejoining_date],
 				"to_date": [">=", self.actual_rejoining_date],
 			},
-			fields=["name"],
-			order_by="to_date desc",
+			pluck="name",
 			limit=1,
 		)
-		return allocations[0].name if allocations else None
+		return allocation[0] if allocation else None
 
 	def add_comment_to_vacation_request(self):
-		"""Add comment to vacation request about early return"""
 		if self.vacation_request:
-			frappe.get_doc(
-				{
-					"doctype": "Comment",
-					"comment_type": "Info",
-					"reference_doctype": "Vacation Request",
-					"reference_name": self.vacation_request,
-					"content": f"Employee returned early on {self.actual_rejoining_date} ({self.days_early} days early). Employee Rejoining: {self.name}",
-				}
-			).insert(ignore_permissions=True)
-
-	def restore_cancelled_attendance(self):
-		"""Restore cancelled attendance by amending and submitting"""
-		if not self.vacation_request:
-			return
-
-		# Get cancelled attendance records for the unused vacation dates
-		cancelled_attendance = frappe.get_all(
-			"Attendance",
-			filters=[
-				["employee", "=", self.employee],
-				["attendance_date", ">=", self.actual_rejoining_date],
-				["attendance_date", "<", self.expected_rejoining_date],
-				["docstatus", "=", 2],  # Cancelled
-			],
-			fields=["name", "attendance_date", "status", "leave_type", "leave_application"],
-			order_by="attendance_date asc",
-		)
-
-		if not cancelled_attendance:
-			return
-
-		restored_count = 0
-		for record in cancelled_attendance:
-			# Create amended attendance document
-			original_doc = frappe.get_doc("Attendance", record.name)
-			amended_doc = frappe.copy_doc(original_doc)
-			amended_doc.amended_from = record.name
-			amended_doc.docstatus = 0
-			amended_doc.flags.ignore_permissions = True
-			amended_doc.insert()
-			amended_doc.submit()
-
-			# Add comment to the new attendance
-			frappe.get_doc(
-				{
-					"doctype": "Comment",
-					"comment_type": "Info",
-					"reference_doctype": "Attendance",
-					"reference_name": amended_doc.name,
-					"content": f"Restored (amended) due to cancellation of Employee Rejoining: {self.name}",
-				}
-			).insert(ignore_permissions=True)
-
-			restored_count += 1
-
-		if restored_count > 0:
-			frappe.msgprint(
-				_("Restored {0} Attendance record(s) by creating amended documents").format(
-					restored_count
-				),
-				alert=True,
-				indicator="green",
+			frappe.get_doc("Vacation Request", self.vacation_request).add_comment(
+				"Info",
+				f"Employee returned early on {self.actual_rejoining_date} ({self.days_early} days early). Employee Rejoining: {self.name}",
 			)
 
 	def cancel_early_return_adjustments(self):
-		"""Reverse leave adjustments made for early return"""
 		if not self.early_return_adjustments:
 			return
 
+		count = 0
 		for row in self.early_return_adjustments:
 			if not row.leave_adjustment or row.is_lwp:
 				continue
 
-			# Get the allocation and reverse the adjustment
-			allocation_doc = frappe.get_doc("Leave Allocation", row.leave_adjustment)
-			new_leaves = flt(allocation_doc.new_leaves_allocated) - flt(row.adjustment_days)
-			total_leaves = flt(allocation_doc.total_leaves_allocated) - flt(row.adjustment_days)
+			doc = frappe.get_doc("Leave Adjustment", row.leave_adjustment)
+			if doc.docstatus == 1:
+				doc.flags.ignore_permissions = True
+				doc.cancel()
+				count += 1
 
-			allocation_doc.db_set("new_leaves_allocated", new_leaves)
-			allocation_doc.db_set("total_leaves_allocated", total_leaves)
-
-			# Add comment
-			frappe.get_doc(
-				{
-					"doctype": "Comment",
-					"comment_type": "Info",
-					"reference_doctype": "Leave Allocation",
-					"reference_name": row.leave_adjustment,
-					"content": f"Reversed {row.adjustment_days} days adjustment due to cancellation of Employee Rejoining: {self.name}",
-				}
-			).insert(ignore_permissions=True)
+		if count:
+			frappe.msgprint(
+				_("Cancelled {0} Leave Adjustment(s)").format(count), alert=True, indicator="orange"
+			)
 
 	def create_late_leave_application(self):
-		"""Create leave application for late rejoining days"""
 		if not self.leave_type_for_late_days:
 			frappe.throw(_("Please select Leave Type for Late Days"))
 
 		if self.days_late <= 0:
 			return
 
-		# Calculate leave dates (from expected to day before actual)
-		from_date = self.expected_rejoining_date
-		to_date = add_days(self.actual_rejoining_date, -1)
+		leave = frappe.new_doc("Leave Application")
+		leave.employee = self.employee
+		leave.leave_type = self.leave_type_for_late_days
+		leave.from_date = self.expected_rejoining_date
+		leave.to_date = add_days(self.actual_rejoining_date, -1)
+		leave.description = f"Late rejoining from vacation ({self.vacation_request})"
+		leave.status = "Approved"
+		leave.posting_date = self.posting_date
+		leave.follow_via_email = 0
+		leave.flags.ignore_permissions = True
+		leave.insert()
+		leave.submit()
 
-		leave_application = frappe.new_doc("Leave Application")
-		leave_application.employee = self.employee
-		leave_application.leave_type = self.leave_type_for_late_days
-		leave_application.from_date = from_date
-		leave_application.to_date = to_date
-		leave_application.description = f"Late rejoining from vacation ({self.vacation_request})"
-		leave_application.status = "Approved"
-		leave_application.posting_date = self.posting_date
-		leave_application.follow_via_email = 0
-		leave_application.flags.ignore_permissions = True
-		leave_application.insert()
-		leave_application.submit()
-
-		self.db_set("leave_application", leave_application.name)
-
+		self.db_set("leave_application", leave.name)
 		frappe.msgprint(
-			_("Created Leave Application {0} for {1} late days").format(
-				leave_application.name, self.days_late
-			),
+			_("Created Leave Application {0} for {1} late days").format(leave.name, self.days_late),
 			alert=True,
 			indicator="green",
 		)
 
-	def cancel_leave_application(self):
-		"""Cancel linked leave application"""
-		if self.leave_application:
-			leave_application = frappe.get_doc("Leave Application", self.leave_application)
-			if leave_application.docstatus == 1:
-				leave_application.flags.ignore_permissions = True
-				leave_application.cancel()
-
 
 @frappe.whitelist()
 def get_vacation_details(vacation_request):
-	"""Get vacation details for populating rejoining form"""
 	if not vacation_request:
 		return {}
 
-	vacation = frappe.get_doc("Vacation Request", vacation_request)
+	doc = frappe.get_doc("Vacation Request", vacation_request)
 	return {
-		"employee": vacation.employee,
-		"employee_name": vacation.employee_name,
-		"expected_rejoining_date": add_days(vacation.to_date, 1),
-		"company": vacation.company,
-		"department": vacation.department,
+		"employee": doc.employee,
+		"employee_name": doc.employee_name,
+		"expected_rejoining_date": add_days(doc.to_date, 1),
+		"company": doc.company,
+		"department": doc.department,
 	}
 
 
 @frappe.whitelist()
 def get_early_return_adjustments(vacation_request, actual_rejoining_date):
-	"""
-	Get leave details from vacation request that have unused days
-	for populating early return adjustments child table.
-	"""
+	from hrms.hr.doctype.leave_application.leave_application import get_number_of_leave_days
+
 	if not vacation_request or not actual_rejoining_date:
 		return []
 
 	actual_date = getdate(actual_rejoining_date)
 	vacation = frappe.get_doc("Vacation Request", vacation_request)
-
 	adjustments = []
+
 	for row in vacation.leave_details:
 		row_from = getdate(row.from_date)
 		row_to = getdate(row.to_date)
 
-		# Check if this leave detail has unused days
-		# Unused days are from actual_rejoining_date to row_to_date
 		if actual_date <= row_to:
-			# This leave type has unused days
 			unused_from = max(actual_date, row_from)
 			unused_to = row_to
 
-			# Calculate unused days
-			unused_days = date_diff(unused_to, unused_from) + 1
+			if actual_date <= row_from:
+				unused_days = row.days
+			else:
+				unused_days = get_number_of_leave_days(
+					vacation.employee, row.leave_type, unused_from, unused_to
+				)
 
-			# Check if leave type is LWP
 			is_lwp = frappe.db.get_value("Leave Type", row.leave_type, "is_lwp") or 0
+
+			leave_application = None
+			if row.leave_application:
+				if frappe.db.get_value("Leave Application", row.leave_application, "docstatus") == 1:
+					leave_application = row.leave_application
 
 			adjustments.append({
 				"leave_type": row.leave_type,
 				"is_lwp": is_lwp,
-				"leave_application": row.leave_application,
+				"leave_application": leave_application,
 				"unused_from_date": unused_from,
 				"unused_to_date": unused_to,
 				"suggested_days": flt(unused_days, 1),
@@ -397,16 +329,43 @@ def get_early_return_adjustments(vacation_request, actual_rejoining_date):
 
 
 @frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def get_vacation_requests_without_rejoining(doctype, txt, searchfield, start, page_len, filters):
+	employee = filters.get("employee")
+
+	existing = frappe.get_all(
+		"Employee Rejoining",
+		filters={"docstatus": ["<", 2]},
+		pluck="vacation_request",
+	)
+
+	conditions = ["vr.docstatus = 1", "vr.status = 'Approved'"]
+	if employee:
+		conditions.append(f"vr.employee = {frappe.db.escape(employee)}")
+	if existing:
+		conditions.append(f"vr.name NOT IN ({', '.join([frappe.db.escape(v) for v in existing])})")
+	if txt:
+		conditions.append(f"(vr.name LIKE %(txt)s OR vr.employee_name LIKE %(txt)s)")
+
+	return frappe.db.sql(
+		f"""
+		SELECT vr.name, vr.employee_name, vr.from_date, vr.to_date
+		FROM `tabVacation Request` vr
+		WHERE {' AND '.join(conditions)}
+		ORDER BY vr.from_date DESC
+		LIMIT %(page_len)s OFFSET %(start)s
+		""",
+		{"txt": f"%{txt}%", "start": start, "page_len": page_len},
+		as_list=True,
+	)
+
+
+@frappe.whitelist()
 def get_last_rejoining_date(employee):
-	"""
-	Get the last rejoining date for an employee.
-	First checks Employee Rejoining records, then falls back to opening balance.
-	"""
 	if not employee:
 		return None
 
-	# Check Employee Rejoining records
-	last_rejoining = frappe.get_all(
+	result = frappe.get_all(
 		"Employee Rejoining",
 		filters={"employee": employee, "docstatus": 1},
 		fields=["actual_rejoining_date"],
@@ -414,11 +373,7 @@ def get_last_rejoining_date(employee):
 		limit=1,
 	)
 
-	if last_rejoining:
-		return last_rejoining[0].actual_rejoining_date
+	if result:
+		return result[0].actual_rejoining_date
 
-	# Fallback to opening balance in Employee
-	opening_date = frappe.db.get_value(
-		"Employee", employee, "opening_last_rejoining_date"
-	)
-	return opening_date
+	return frappe.db.get_value("Employee", employee, "opening_last_rejoining_date")

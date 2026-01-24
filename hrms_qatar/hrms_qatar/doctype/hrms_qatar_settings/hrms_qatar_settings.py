@@ -11,15 +11,9 @@ class HRMSQatarSettings(Document):
 
 @frappe.whitelist()
 def get_employee_date_fields():
-	"""Get all Date fields from Employee doctype for selection"""
 	meta = frappe.get_meta("Employee")
-	date_fields = []
-
-	for field in meta.fields:
-		if field.fieldtype == "Date" and not field.hidden:
-			date_fields.append({
-				"fieldname": field.fieldname,
-				"label": field.label or field.fieldname
-			})
-
-	return date_fields
+	return [
+		{"fieldname": f.fieldname, "label": f.label or f.fieldname}
+		for f in meta.fields
+		if f.fieldtype == "Date" and not f.hidden
+	]
