@@ -120,6 +120,25 @@ frappe.ui.form.on("Vacation Request", {
 		frm.trigger("make_dashboard");
 		frm.trigger("set_leave_approver");
 		frm.trigger("fetch_document_expiry_status");
+		frm.trigger("fetch_last_rejoining_date");
+	},
+
+	fetch_last_rejoining_date: function (frm) {
+		if (!frm.doc.employee) return;
+
+		frappe.call({
+			method: "hrms_qatar.hrms_qatar.doctype.employee_rejoining.employee_rejoining.get_last_rejoining_date",
+			args: {
+				employee: frm.doc.employee,
+			},
+			callback: function (r) {
+				if (r && r.message) {
+					frm.set_value("last_rejoining_date", r.message);
+				} else {
+					frm.set_value("last_rejoining_date", null);
+				}
+			},
+		});
 	},
 
 	leave_approver: function (frm) {
@@ -153,6 +172,16 @@ frappe.ui.form.on("Vacation Request", {
 		frm.trigger("make_dashboard");
 		frm.trigger("calculate_total_days");
 		frm.trigger("fetch_document_expiry_status");
+		frm.trigger("set_expected_rejoining_date");
+	},
+
+	set_expected_rejoining_date: function (frm) {
+		if (frm.doc.to_date) {
+			const expected_date = frappe.datetime.add_days(frm.doc.to_date, 1);
+			frm.set_value("expected_rejoining_date", expected_date);
+		} else {
+			frm.set_value("expected_rejoining_date", null);
+		}
 	},
 
 	fetch_document_expiry_status: function (frm) {

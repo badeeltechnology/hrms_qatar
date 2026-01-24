@@ -5,6 +5,15 @@ app_description = "This app consist of hrms customization of Qatar"
 app_email = "aadhil@badeeltechnology.com"
 app_license = "mit"
 
+# Fixtures
+# ---------
+fixtures = [
+	{
+		"doctype": "Custom Field",
+		"filters": [["module", "=", "Hrms Qatar"]]
+	}
+]
+
 # Apps
 # ------------------
 

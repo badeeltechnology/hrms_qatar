@@ -1,0 +1,218 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "naming_series:",
+ "creation": "2025-01-24 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "employee",
+  "employee_name",
+  "department",
+  "column_break_1",
+  "vacation_request",
+  "posting_date",
+  "company",
+  "section_rejoining_details",
+  "expected_rejoining_date",
+  "actual_rejoining_date",
+  "column_break_2",
+  "rejoining_status",
+  "days_late",
+  "section_late_leave",
+  "create_leave_for_late_days",
+  "leave_type_for_late_days",
+  "column_break_3",
+  "leave_application",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "no_copy": 1,
+   "options": "HR-REJ-.YYYY.-",
+   "print_hide": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_global_search": 1,
+   "in_standard_filter": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fetch_from": "employee.employee_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_global_search": 1,
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.department",
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Department",
+   "options": "Department",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "vacation_request",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Vacation Request",
+   "options": "Vacation Request",
+   "reqd": 1
+  },
+  {
+   "default": "Today",
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Posting Date",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "employee.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_rejoining_details",
+   "fieldtype": "Section Break",
+   "label": "Rejoining Details"
+  },
+  {
+   "fieldname": "expected_rejoining_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Expected Rejoining Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "actual_rejoining_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Actual Rejoining Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "rejoining_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Rejoining Status",
+   "options": "\nOn Time\nLate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "days_late",
+   "fieldtype": "Int",
+   "label": "Days Late",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.rejoining_status === 'Late'",
+   "fieldname": "section_late_leave",
+   "fieldtype": "Section Break",
+   "label": "Late Rejoining Leave"
+  },
+  {
+   "default": "1",
+   "depends_on": "eval:doc.rejoining_status === 'Late'",
+   "fieldname": "create_leave_for_late_days",
+   "fieldtype": "Check",
+   "label": "Create Leave Application for Late Days"
+  },
+  {
+   "depends_on": "eval:doc.create_leave_for_late_days",
+   "fieldname": "leave_type_for_late_days",
+   "fieldtype": "Link",
+   "label": "Leave Type for Late Days",
+   "mandatory_depends_on": "eval:doc.create_leave_for_late_days && doc.rejoining_status === 'Late'",
+   "options": "Leave Type"
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "leave_application",
+   "fieldtype": "Link",
+   "label": "Leave Application",
+   "options": "Leave Application",
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Employee Rejoining",
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "icon": "fa fa-sign-in",
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2025-01-24 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hrms Qatar",
+ "name": "Employee Rejoining",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR User",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "search_fields": "employee,employee_name,vacation_request",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "timeline_field": "employee",
+ "title_field": "employee_name",
+ "track_changes": 1
+}

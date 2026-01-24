@@ -23,6 +23,20 @@ class VacationRequest(Document):
 		self.calculate_total_days()
 		self.validate_date_continuity()
 		self.update_leave_balances()
+		self.set_expected_rejoining_date()
+		self.set_last_rejoining_date()
+
+	def set_expected_rejoining_date(self):
+		"""Set expected rejoining date as to_date + 1"""
+		if self.to_date:
+			self.expected_rejoining_date = add_days(self.to_date, 1)
+
+	def set_last_rejoining_date(self):
+		"""Fetch last rejoining date from Employee Rejoining or opening balance"""
+		from hrms_qatar.hrms_qatar.doctype.employee_rejoining.employee_rejoining import (
+			get_last_rejoining_date,
+		)
+		self.last_rejoining_date = get_last_rejoining_date(self.employee)
 
 	def on_submit(self):
 		if self.status in ["Open", "Cancelled"]:
