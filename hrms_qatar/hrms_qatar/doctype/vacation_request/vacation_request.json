@@ -24,6 +24,13 @@
   "column_break_2",
   "total_days",
   "description",
+  "section_entitlements",
+  "air_ticket",
+  "from_airport",
+  "to_airport",
+  "column_break_entitlements",
+  "vacation_salary",
+  "gratuity",
   "section_leave_balance",
   "leave_balance_html",
   "section_leave_breakdown",
@@ -157,6 +164,45 @@
    "fieldname": "description",
    "fieldtype": "Small Text",
    "label": "Reason"
+  },
+  {
+   "fieldname": "section_entitlements",
+   "fieldtype": "Section Break",
+   "label": "Entitlements"
+  },
+  {
+   "fieldname": "air_ticket",
+   "fieldtype": "Select",
+   "label": "Air Ticket",
+   "options": "\nProvided\nNot Provided\nOne Way"
+  },
+  {
+   "depends_on": "eval:doc.air_ticket === 'Provided' || doc.air_ticket === 'One Way'",
+   "fieldname": "from_airport",
+   "fieldtype": "Data",
+   "label": "From Airport"
+  },
+  {
+   "depends_on": "eval:doc.air_ticket === 'Provided' || doc.air_ticket === 'One Way'",
+   "fieldname": "to_airport",
+   "fieldtype": "Data",
+   "label": "To Airport"
+  },
+  {
+   "fieldname": "column_break_entitlements",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "vacation_salary",
+   "fieldtype": "Select",
+   "label": "Vacation Salary",
+   "options": "\nAllowed\nDisallowed"
+  },
+  {
+   "fieldname": "gratuity",
+   "fieldtype": "Select",
+   "label": "Gratuity",
+   "options": "\nAllowed\nDisallowed"
   },
   {
    "fieldname": "section_leave_balance",

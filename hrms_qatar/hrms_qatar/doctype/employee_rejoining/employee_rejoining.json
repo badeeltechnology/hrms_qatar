@@ -20,11 +20,14 @@
   "column_break_2",
   "rejoining_status",
   "days_late",
+  "days_early",
   "section_late_leave",
   "create_leave_for_late_days",
   "leave_type_for_late_days",
   "column_break_3",
   "leave_application",
+  "section_early_return",
+  "early_return_adjustments",
   "amended_from"
  ],
  "fields": [
@@ -119,7 +122,13 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Rejoining Status",
-   "options": "\nOn Time\nLate",
+   "options": "\nOn Time\nEarly\nLate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "days_early",
+   "fieldtype": "Int",
+   "label": "Days Early",
    "read_only": 1
   },
   {
@@ -159,6 +168,19 @@
    "label": "Leave Application",
    "options": "Leave Application",
    "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.rejoining_status === 'Early'",
+   "fieldname": "section_early_return",
+   "fieldtype": "Section Break",
+   "label": "Early Return Adjustments"
+  },
+  {
+   "fieldname": "early_return_adjustments",
+   "fieldtype": "Table",
+   "label": "Leave Adjustments",
+   "options": "Early Return Leave Adjustment",
+   "allow_bulk_edit": 1
   },
   {
    "fieldname": "amended_from",
