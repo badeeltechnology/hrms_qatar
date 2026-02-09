@@ -6,7 +6,9 @@
  "engine": "InnoDB",
  "field_order": [
   "document_expiry_section",
-  "document_expiry_checks"
+  "document_expiry_checks",
+  "document_validity_report_section",
+  "document_validity_report_items"
  ],
  "fields": [
   {
@@ -20,6 +22,18 @@
    "fieldtype": "Table",
    "label": "Document Expiry Checks",
    "options": "Document Expiry Check Item"
+  },
+  {
+   "fieldname": "document_validity_report_section",
+   "fieldtype": "Section Break",
+   "label": "Document Validity Report"
+  },
+  {
+   "description": "Configure columns to display in the Document Validity Report. Each row adds document number and expiry date columns.",
+   "fieldname": "document_validity_report_items",
+   "fieldtype": "Table",
+   "label": "Report Columns",
+   "options": "Document Validity Report Item"
   }
  ],
  "index_web_pages_for_search": 1,

@@ -1,0 +1,75 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2025-01-24 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "label",
+  "document_field",
+  "expiry_field",
+  "column_break_1",
+  "warning_days",
+  "danger_days"
+ ],
+ "fields": [
+  {
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Label",
+   "reqd": 1,
+   "description": "Display name in the report (e.g., QID, Passport)"
+  },
+  {
+   "fieldname": "document_field",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Document Number Field",
+   "description": "Employee field containing the document number"
+  },
+  {
+   "fieldname": "expiry_field",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Expiry Date Field",
+   "reqd": 1,
+   "description": "Employee field containing the expiry date"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "30",
+   "description": "Days before expiry to show warning (yellow)",
+   "fieldname": "warning_days",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Warning Days"
+  },
+  {
+   "default": "7",
+   "description": "Days before expiry to show danger (red)",
+   "fieldname": "danger_days",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Danger Days"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2025-01-24 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hrms Qatar",
+ "name": "Document Validity Report Item",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
