@@ -1,0 +1,88 @@
+// Copyright (c) 2025, Badeel Technology and contributors
+// For license information, please see license.txt
+
+frappe.query_reports["Employee Liability"] = {
+	filters: [
+		{
+			fieldname: "company",
+			label: __("Company"),
+			fieldtype: "Link",
+			options: "Company",
+			default: frappe.defaults.get_user_default("Company"),
+			reqd: 1,
+		},
+		{
+			fieldname: "department",
+			label: __("Department"),
+			fieldtype: "Link",
+			options: "Department",
+			get_query: function () {
+				const company = frappe.query_report.get_filter_value("company");
+				return {
+					filters: {
+						company: company,
+					},
+				};
+			},
+		},
+		{
+			fieldname: "employee",
+			label: __("Employee"),
+			fieldtype: "Link",
+			options: "Employee",
+			get_query: function () {
+				const company = frappe.query_report.get_filter_value("company");
+				const department = frappe.query_report.get_filter_value("department");
+				const filters = { status: "Active" };
+
+				if (company) filters.company = company;
+				if (department) filters.department = department;
+
+				return { filters };
+			},
+		},
+	],
+
+	formatter: function (value, row, column, data, default_formatter) {
+		value = default_formatter(value, row, column, data);
+
+		if (!data) return value;
+
+		// Highlight total liability column
+		if (column.fieldname === "total_liability" && data.total_liability) {
+			const liability = data.total_liability;
+			if (liability > 50000) {
+				return `<span style="background-color: #c62828; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${value}</span>`;
+			} else if (liability > 20000) {
+				return `<span style="background-color: #f57c00; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${value}</span>`;
+			} else if (liability > 0) {
+				return `<span style="color: #388e3c; font-weight: bold;">${value}</span>`;
+			}
+		}
+
+		// Highlight advances column
+		if (column.fieldname === "total_advances" && data.total_advances > 0) {
+			return `<span style="background-color: #f57c00; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${value}</span>`;
+		}
+
+		// Years of service formatting
+		if (column.fieldname === "years_of_service") {
+			const years = data.years_of_service || 0;
+			if (years >= 5) {
+				return `<span style="color: #1976d2; font-weight: bold;">${value}</span>`;
+			}
+		}
+
+		// Leave balance formatting
+		if (column.fieldname === "leave_balance") {
+			const balance = data.leave_balance || 0;
+			if (balance > 30) {
+				return `<span style="color: #c62828; font-weight: bold;">${value}</span>`;
+			} else if (balance > 15) {
+				return `<span style="color: #f57c00; font-weight: bold;">${value}</span>`;
+			}
+		}
+
+		return value;
+	},
+};
