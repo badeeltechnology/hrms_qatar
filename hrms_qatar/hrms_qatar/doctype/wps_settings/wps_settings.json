@@ -1,0 +1,110 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2024-02-22 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "employer_details_section",
+  "employer_eid",
+  "payer_eid",
+  "payer_qid",
+  "column_break_payer",
+  "payer_bank_short_name",
+  "payer_iban",
+  "sif_version",
+  "section_break_salary_components",
+  "salary_component_mappings"
+ ],
+ "fields": [
+  {
+   "fieldname": "employer_details_section",
+   "fieldtype": "Section Break",
+   "label": "Employer Details"
+  },
+  {
+   "fieldname": "employer_eid",
+   "fieldtype": "Data",
+   "label": "Employer EID",
+   "reqd": 1
+  },
+  {
+   "fieldname": "payer_eid",
+   "fieldtype": "Data",
+   "label": "Payer EID",
+   "reqd": 1
+  },
+  {
+   "fieldname": "payer_qid",
+   "fieldtype": "Data",
+   "label": "Payer QID"
+  },
+  {
+   "fieldname": "column_break_payer",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "payer_bank_short_name",
+   "fieldtype": "Data",
+   "label": "Payer Bank Short Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "payer_iban",
+   "fieldtype": "Data",
+   "label": "Payer IBAN",
+   "reqd": 1
+  },
+  {
+   "default": "1.0",
+   "fieldname": "sif_version",
+   "fieldtype": "Data",
+   "label": "SIF Version"
+  },
+  {
+   "fieldname": "section_break_salary_components",
+   "fieldtype": "Section Break",
+   "label": "Salary Component Mappings (V2 Format)"
+  },
+  {
+   "description": "Map salary components to WPS fields for V2 format. Leave empty to use V1 format with Basic + Extra Income.",
+   "fieldname": "salary_component_mappings",
+   "fieldtype": "Table",
+   "label": "Component Mappings",
+   "options": "WPS Salary Component Mapping"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2024-02-22 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hrms Qatar",
+ "name": "WPS Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "HR Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
