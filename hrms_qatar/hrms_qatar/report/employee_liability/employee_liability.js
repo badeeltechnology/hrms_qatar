@@ -86,12 +86,14 @@ frappe.query_reports["Employee Liability"] = {
 		// Highlight total liability column
 		if (column.fieldname === "total_liability" && data.total_liability) {
 			const liability = data.total_liability;
+			// Use formatted value or format directly from data
+			const display_value = value || format_currency(liability);
 			if (liability > 50000) {
-				return `<span style="background-color: #c62828; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${value}</span>`;
+				return `<span style="background-color: #c62828; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${display_value}</span>`;
 			} else if (liability > 20000) {
-				return `<span style="background-color: #f57c00; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${value}</span>`;
+				return `<span style="background-color: #f57c00; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${display_value}</span>`;
 			} else if (liability > 0) {
-				return `<span style="color: #388e3c; font-weight: bold;">${value}</span>`;
+				return `<span style="color: #388e3c; font-weight: bold;">${display_value}</span>`;
 			}
 		}
 
