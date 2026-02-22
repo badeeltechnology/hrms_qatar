@@ -46,66 +46,65 @@ def get_columns():
 		{
 			"fieldname": "employee",
 			"label": _("Employee ID"),
-			"fieldtype": "Link",
-			"options": "Employee",
+			"fieldtype": "Data",
 			"width": 120,
 		},
 		{
 			"fieldname": "employee_name",
 			"label": _("Employee Name"),
 			"fieldtype": "Data",
-			"width": 180,
+			"width": 250,
 		},
 		{
 			"fieldname": "department",
 			"label": _("Department"),
 			"fieldtype": "Link",
 			"options": "Department",
-			"width": 150,
+			"width": 170,
 		},
 		{
 			"fieldname": "date_of_joining",
 			"label": _("Date of Joining"),
 			"fieldtype": "Date",
-			"width": 110,
+			"width": 120,
 		},
 		{
 			"fieldname": "years_of_service",
 			"label": _("Years of Service"),
 			"fieldtype": "Float",
 			"precision": 2,
-			"width": 100,
+			"width": 110,
 		},
 		{
 			"fieldname": "leave_balance",
 			"label": _("Leave Balance (Days)"),
 			"fieldtype": "Float",
 			"precision": 1,
-			"width": 130,
+			"width": 140,
 		},
 		{
 			"fieldname": "leave_salary_amount",
 			"label": _("Leave Salary Amount"),
 			"fieldtype": "Currency",
-			"width": 140,
+			"width": 160,
 		},
 		{
 			"fieldname": "gratuity_amount",
 			"label": _("Gratuity Amount"),
 			"fieldtype": "Currency",
-			"width": 130,
+			"width": 160,
 		},
 		{
 			"fieldname": "total_advances",
 			"label": _("Advances Outstanding"),
 			"fieldtype": "Currency",
-			"width": 150,
+			"width": 170,
 		},
 		{
 			"fieldname": "total_liability",
 			"label": _("Total Liability"),
 			"fieldtype": "Currency",
-			"width": 140,
+			"width": 200,
 		},
 	]
 
@@ -196,6 +195,22 @@ def get_data(filters, leave_types=None):
 
 	# Sort by total liability descending
 	data.sort(key=lambda x: x["total_liability"] or 0, reverse=True)
+
+	# Add total row
+	if data:
+		data.append({
+			"employee": "",
+			"employee_name": "<b>Total</b>",
+			"department": "",
+			"date_of_joining": None,
+			"years_of_service": None,
+			"leave_balance": None,
+			"leave_salary_amount": summary_data["total_leave_salary"],
+			"gratuity_amount": summary_data["total_gratuity"],
+			"total_advances": summary_data["total_advances"],
+			"total_liability": summary_data["total_liability"],
+			"is_total_row": True,
+		})
 
 	return data, summary_data
 

@@ -83,11 +83,24 @@ frappe.query_reports["Employee Liability"] = {
 
 		if (!data) return value;
 
+		// Handle total row styling
+		if (data.is_total_row) {
+			const currency_fields = ["leave_salary_amount", "gratuity_amount", "total_advances", "total_liability"];
+			if (currency_fields.includes(column.fieldname) && data[column.fieldname]) {
+				const amount = data[column.fieldname];
+				const formatted_number = amount.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+				const display_value = "QR " + formatted_number;
+				return `<span style="font-weight: bold; font-size: 13px;">${display_value}</span>`;
+			}
+			return value;
+		}
+
 		// Highlight total liability column
 		if (column.fieldname === "total_liability" && data.total_liability) {
 			const liability = data.total_liability;
-			// Use formatted value or format directly from data
-			const display_value = value || frappe.format(liability, {fieldtype: "Currency"});
+			// Format currency value with 2 decimal places
+			const formatted_number = liability.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+			const display_value = "QR " + formatted_number;
 			if (liability > 50000) {
 				return `<span style="background-color: #c62828; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${display_value}</span>`;
 			} else if (liability > 20000) {
@@ -100,8 +113,8 @@ frappe.query_reports["Employee Liability"] = {
 		// Highlight advances column
 		if (column.fieldname === "total_advances") {
 			if (data.total_advances > 0) {
-				const formatted = frappe.format(data.total_advances, {fieldtype: "Currency"});
-				const display_value = formatted || value || data.total_advances.toLocaleString();
+				const formatted_number = data.total_advances.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+				const display_value = "QR " + formatted_number;
 				return `<span style="background-color: #f57c00; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${display_value}</span>`;
 			}
 			return value;
