@@ -2,6 +2,41 @@
 // For license information, please see license.txt
 
 frappe.query_reports["Employee Liability"] = {
+	onload: function (report) {
+		report.page.add_inner_button(__("PDF"), function () {
+			const filters = report.get_values();
+			if (!filters.employee) {
+				frappe.msgprint(__("Please select an Employee to generate PDF"));
+				return;
+			}
+			const url = frappe.urllib.get_full_url(
+				"/api/method/hrms_qatar.hrms_qatar.report.employee_liability.employee_liability.download_pdf?"
+				+ "filters=" + encodeURIComponent(JSON.stringify(filters))
+			);
+			window.open(url);
+		});
+
+		report.page.add_inner_button(__("Print"), function () {
+			const filters = report.get_values();
+			if (!filters.employee) {
+				frappe.msgprint(__("Please select an Employee to print"));
+				return;
+			}
+			frappe.call({
+				method: "hrms_qatar.hrms_qatar.report.employee_liability.employee_liability.get_print_html",
+				args: { filters: filters },
+				callback: function (r) {
+					if (r.message) {
+						const w = window.open();
+						w.document.write(r.message);
+						w.document.close();
+						setTimeout(() => w.print(), 500);
+					}
+				},
+			});
+		});
+	},
+
 	filters: [
 		{
 			fieldname: "company",
