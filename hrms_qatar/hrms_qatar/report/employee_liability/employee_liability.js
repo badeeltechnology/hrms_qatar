@@ -99,7 +99,8 @@ frappe.query_reports["Employee Liability"] = {
 
 		// Highlight advances column
 		if (column.fieldname === "total_advances" && data.total_advances > 0) {
-			return `<span style="background-color: #f57c00; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${value}</span>`;
+			const display_value = value || format_currency(data.total_advances);
+			return `<span style="background-color: #f57c00; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${display_value}</span>`;
 		}
 
 		// Years of service formatting
