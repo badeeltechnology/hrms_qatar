@@ -98,9 +98,13 @@ frappe.query_reports["Employee Liability"] = {
 		}
 
 		// Highlight advances column
-		if (column.fieldname === "total_advances" && data.total_advances > 0) {
-			const display_value = value || frappe.format(data.total_advances, {fieldtype: "Currency"});
-			return `<span style="background-color: #f57c00; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${display_value}</span>`;
+		if (column.fieldname === "total_advances") {
+			if (data.total_advances > 0) {
+				const formatted = frappe.format(data.total_advances, {fieldtype: "Currency"});
+				const display_value = formatted || value || data.total_advances.toLocaleString();
+				return `<span style="background-color: #f57c00; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${display_value}</span>`;
+			}
+			return value;
 		}
 
 		// Years of service formatting
