@@ -96,17 +96,20 @@ frappe.query_reports["Employee Liability"] = {
 		}
 
 		// Highlight total liability column
+		// Green: liability < advances (employee owes company)
+		// Red: liability >= advances (company owes employee)
 		if (column.fieldname === "total_liability" && data.total_liability) {
 			const liability = data.total_liability;
+			const advances = data.total_advances || 0;
 			// Format currency value with 2 decimal places
 			const formatted_number = liability.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 			const display_value = "QR " + formatted_number;
-			if (liability > 50000) {
+			if (liability < advances) {
+				// Green - liability less than advances
+				return `<span style="background-color: #388e3c; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${display_value}</span>`;
+			} else {
+				// Red - liability more than or equal to advances
 				return `<span style="background-color: #c62828; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${display_value}</span>`;
-			} else if (liability > 20000) {
-				return `<span style="background-color: #f57c00; color: white; padding: 4px 10px; border-radius: 4px; font-weight: bold;">${display_value}</span>`;
-			} else if (liability > 0) {
-				return `<span style="color: #388e3c; font-weight: bold;">${display_value}</span>`;
 			}
 		}
 
