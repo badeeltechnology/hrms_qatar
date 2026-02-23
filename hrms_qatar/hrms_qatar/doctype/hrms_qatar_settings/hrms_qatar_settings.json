@@ -10,8 +10,6 @@
   "days_in_year",
   "column_break_vacation",
   "vacation_salary_rules",
-  "employee_liability_section",
-  "liability_leave_types",
   "document_expiry_section",
   "document_expiry_checks",
   "document_validity_report_section",
@@ -48,18 +46,6 @@
    "fieldtype": "Table",
    "label": "Vacation Salary Rules",
    "options": "Vacation Salary Rule"
-  },
-  {
-   "fieldname": "employee_liability_section",
-   "fieldtype": "Section Break",
-   "label": "Employee Liability"
-  },
-  {
-   "description": "Select leave types to include in Employee Liability Report. If empty, all encashable leave types will be used.",
-   "fieldname": "liability_leave_types",
-   "fieldtype": "Table",
-   "label": "Liability Leave Types",
-   "options": "Liability Leave Type"
   },
   {
    "fieldname": "document_expiry_section",

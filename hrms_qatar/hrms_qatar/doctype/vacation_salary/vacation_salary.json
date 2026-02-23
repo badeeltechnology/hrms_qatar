@@ -26,6 +26,11 @@
   "annual_entitlement",
   "vacation_days_entitled",
   "calculation_formula",
+  "section_encashment",
+  "days_already_encashed",
+  "remaining_days",
+  "column_break_encashment",
+  "days_to_encash",
   "section_amount",
   "per_day_rate",
   "vacation_salary_amount",
@@ -189,6 +194,38 @@
    "fieldtype": "Small Text",
    "label": "Calculation Formula",
    "read_only": 1
+  },
+  {
+   "fieldname": "section_encashment",
+   "fieldtype": "Section Break",
+   "label": "Encashment"
+  },
+  {
+   "description": "Days already encashed from previous Vacation Salary records",
+   "fieldname": "days_already_encashed",
+   "fieldtype": "Float",
+   "label": "Days Already Encashed",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "description": "Remaining days available for encashment",
+   "fieldname": "remaining_days",
+   "fieldtype": "Float",
+   "label": "Remaining Days",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_encashment",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Number of days to encash (can be less than remaining days)",
+   "fieldname": "days_to_encash",
+   "fieldtype": "Float",
+   "label": "Days to Encash",
+   "precision": "1"
   },
   {
    "fieldname": "section_amount",

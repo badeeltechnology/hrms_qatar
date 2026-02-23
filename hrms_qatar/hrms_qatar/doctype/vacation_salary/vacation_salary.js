@@ -80,15 +80,37 @@ frappe.ui.form.on("Vacation Salary", {
 	},
 
 	per_day_rate(frm) {
-		// Recalculate amount when rate is manually changed
-		if (frm.doc.vacation_days_entitled && frm.doc.per_day_rate) {
+		frm.trigger("recalculate_amount");
+	},
+
+	days_to_encash(frm) {
+		// Validate days_to_encash doesn't exceed remaining days
+		if (frm.doc.days_to_encash && frm.doc.remaining_days) {
+			if (flt(frm.doc.days_to_encash) > flt(frm.doc.remaining_days)) {
+				frappe.msgprint({
+					title: __("Warning"),
+					indicator: "orange",
+					message: __("Days to Encash ({0}) exceeds Remaining Days ({1})", [
+						flt(frm.doc.days_to_encash, 1),
+						flt(frm.doc.remaining_days, 1)
+					])
+				});
+			}
+		}
+		frm.trigger("recalculate_amount");
+	},
+
+	recalculate_amount(frm) {
+		// Recalculate amount based on days_to_encash
+		const days = flt(frm.doc.days_to_encash) || flt(frm.doc.vacation_days_entitled);
+		if (days && frm.doc.per_day_rate) {
 			let precision = frappe.meta.get_field_precision(
 				frappe.meta.get_docfield("Vacation Salary", "vacation_salary_amount"),
 				frm.doc
 			);
 			frm.set_value(
 				"vacation_salary_amount",
-				flt(flt(frm.doc.vacation_days_entitled) * flt(frm.doc.per_day_rate), precision)
+				flt(flt(days) * flt(frm.doc.per_day_rate), precision)
 			);
 		}
 	},

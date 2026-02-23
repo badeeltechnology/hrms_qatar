@@ -47,6 +47,13 @@ frappe.query_reports["Employee Liability"] = {
 			reqd: 1,
 		},
 		{
+			fieldname: "as_of_date",
+			label: __("As of Date"),
+			fieldtype: "Date",
+			default: frappe.datetime.get_today(),
+			description: __("Calculate liability as of this date (for accruals)"),
+		},
+		{
 			fieldname: "department",
 			label: __("Department"),
 			fieldtype: "Link",

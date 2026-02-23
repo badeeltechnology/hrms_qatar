@@ -21,35 +21,39 @@ class VacationSalary(AccountsController):
 		self.set_status()
 
 	def warn_duplicate_vacation_salary(self):
-		"""Show warning if potential duplicate/overlapping vacation salary exists."""
+		"""Show warning about existing vacation salary records for the same period."""
 		if not self.employee or not self.calculation_start_date or not self.calculation_date:
 			return
 
 		# Check for existing submitted vacation salary with same calculation_start_date
-		existing_same_start = frappe.db.get_value(
+		# This is informational only since partial encashment is allowed
+		existing_records = frappe.db.get_all(
 			"Vacation Salary",
-			{
+			filters={
 				"employee": self.employee,
 				"calculation_start_date": self.calculation_start_date,
 				"docstatus": 1,
-				"name": ["!=", self.name],
+				"name": ["!=", self.name or ""],
 			},
-			"name"
+			fields=["name", "days_to_encash", "vacation_salary_amount"]
 		)
 
-		if existing_same_start:
+		if existing_records:
+			total_encashed = sum(flt(r.days_to_encash) for r in existing_records)
+			record_names = ", ".join([r.name for r in existing_records])
 			frappe.msgprint(
-				_("Warning: Vacation Salary {0} already exists for this employee with the same service period start date {1}. "
-				  "This document will be blocked on submission.").format(
-					frappe.bold(existing_same_start),
-					frappe.format(self.calculation_start_date, {"fieldtype": "Date"})
+				_("Note: {0} day(s) already encashed for this service period via: {1}. "
+				  "Remaining days available: {2}").format(
+					flt(total_encashed, 1),
+					frappe.bold(record_names),
+					flt(self.remaining_days, 1)
 				),
-				indicator="orange",
+				indicator="blue",
 				alert=True
 			)
 			return
 
-		# Check for overlapping periods
+		# Check for overlapping periods with different start dates
 		overlapping = frappe.db.sql(
 			"""
 			SELECT name, calculation_start_date, calculation_date
@@ -57,11 +61,13 @@ class VacationSalary(AccountsController):
 			WHERE employee = %s
 				AND docstatus = 1
 				AND name != %s
+				AND calculation_start_date != %s
 				AND calculation_start_date < %s
 				AND calculation_date > %s
 			LIMIT 1
 			""",
-			(self.employee, self.name, self.calculation_date, self.calculation_start_date),
+			(self.employee, self.name or "", self.calculation_start_date,
+			 self.calculation_date, self.calculation_start_date),
 			as_dict=True
 		)
 
@@ -77,77 +83,47 @@ class VacationSalary(AccountsController):
 				indicator="orange",
 				alert=True
 			)
-			return
-
-		# Check if there's a more recent vacation salary
-		future_vacation_salary = frappe.db.sql(
-			"""
-			SELECT name, calculation_date
-			FROM `tabVacation Salary`
-			WHERE employee = %s
-				AND docstatus = 1
-				AND name != %s
-				AND calculation_date >= %s
-			ORDER BY calculation_date DESC
-			LIMIT 1
-			""",
-			(self.employee, self.name, self.calculation_start_date),
-			as_dict=True
-		)
-
-		if future_vacation_salary:
-			existing = future_vacation_salary[0]
-			frappe.msgprint(
-				_("Warning: Employee already has Vacation Salary {0} with calculation date {1}. "
-				  "New vacation salary should start after that date. This document will be blocked on submission.").format(
-					frappe.bold(existing.name),
-					frappe.format(existing.calculation_date, {"fieldtype": "Date"})
-				),
-				indicator="orange",
-				alert=True
-			)
 
 	def before_submit(self):
 		if not self.vacation_salary_amount or self.vacation_salary_amount <= 0:
 			frappe.throw(_("Cannot submit with zero or negative vacation salary amount"))
 
-		self.validate_duplicate_vacation_salary()
+		self.validate_encashment_days()
+		self.validate_overlapping_periods()
 
-	def validate_duplicate_vacation_salary(self):
+	def validate_encashment_days(self):
+		"""Validate days_to_encash doesn't exceed remaining days."""
+		if not self.days_to_encash or flt(self.days_to_encash) <= 0:
+			frappe.throw(_("Days to Encash must be greater than zero"))
+
+		# Recalculate encashment details before validation
+		self.set_encashment_details()
+
+		if flt(self.days_to_encash) > flt(self.remaining_days):
+			frappe.throw(
+				_("Days to Encash ({0}) cannot exceed Remaining Days ({1}). "
+				  "Days Already Encashed: {2}, Total Entitlement: {3}").format(
+					flt(self.days_to_encash, 1),
+					flt(self.remaining_days, 1),
+					flt(self.days_already_encashed, 1),
+					flt(self.vacation_days_entitled, 1)
+				),
+				title=_("Exceeds Available Days")
+			)
+
+	def validate_overlapping_periods(self):
 		"""
-		Prevent duplicate vacation salary for the same service period.
+		Validate vacation salary periods.
 
 		Rules:
-		1. Same calculation_start_date = same service period start (duplicate)
-		2. Overlapping periods are not allowed
-		3. New vacation salary's calculation_start_date should be >= last vacation salary's calculation_date
+		1. Multiple partial encashments with same calculation_start_date are allowed
+		2. Overlapping periods with different start dates are not allowed
 		"""
 		if not self.employee or not self.calculation_start_date or not self.calculation_date:
 			return
 
-		# Check for existing submitted vacation salary with same calculation_start_date
-		existing_same_start = frappe.db.exists(
-			"Vacation Salary",
-			{
-				"employee": self.employee,
-				"calculation_start_date": self.calculation_start_date,
-				"docstatus": 1,
-				"name": ["!=", self.name],
-			}
-		)
-
-		if existing_same_start:
-			frappe.throw(
-				_("Vacation Salary {0} already exists for employee {1} with the same service period start date {2}").format(
-					existing_same_start,
-					self.employee_name or self.employee,
-					frappe.format(self.calculation_start_date, {"fieldtype": "Date"})
-				),
-				title=_("Duplicate Vacation Salary")
-			)
-
-		# Check for overlapping periods
-		# Overlap: new_start < existing_end AND new_end > existing_start
+		# Check for overlapping periods with DIFFERENT calculation_start_date
+		# This prevents issues like: Period A (Jan-Jun) and Period B (Mar-Sep)
 		overlapping = frappe.db.sql(
 			"""
 			SELECT name, calculation_start_date, calculation_date
@@ -155,11 +131,13 @@ class VacationSalary(AccountsController):
 			WHERE employee = %s
 				AND docstatus = 1
 				AND name != %s
+				AND calculation_start_date != %s
 				AND calculation_start_date < %s
 				AND calculation_date > %s
 			LIMIT 1
 			""",
-			(self.employee, self.name, self.calculation_date, self.calculation_start_date),
+			(self.employee, self.name, self.calculation_start_date,
+			 self.calculation_date, self.calculation_start_date),
 			as_dict=True
 		)
 
@@ -172,35 +150,6 @@ class VacationSalary(AccountsController):
 					frappe.format(existing.calculation_date, {"fieldtype": "Date"})
 				),
 				title=_("Overlapping Vacation Salary Period")
-			)
-
-		# Check if there's a more recent vacation salary (calculation_date > this calculation_start_date)
-		# This means the employee already has a vacation salary that covers a period after this one starts
-		future_vacation_salary = frappe.db.sql(
-			"""
-			SELECT name, calculation_date
-			FROM `tabVacation Salary`
-			WHERE employee = %s
-				AND docstatus = 1
-				AND name != %s
-				AND calculation_date >= %s
-			ORDER BY calculation_date DESC
-			LIMIT 1
-			""",
-			(self.employee, self.name, self.calculation_start_date),
-			as_dict=True
-		)
-
-		if future_vacation_salary:
-			existing = future_vacation_salary[0]
-			frappe.throw(
-				_("Cannot create Vacation Salary starting from {0}. Employee already has Vacation Salary {1} with calculation date {2}. "
-				  "The new vacation salary period should start after the last vacation salary's calculation date.").format(
-					frappe.format(self.calculation_start_date, {"fieldtype": "Date"}),
-					existing.name,
-					frappe.format(existing.calculation_date, {"fieldtype": "Date"})
-				),
-				title=_("Invalid Vacation Salary Period")
 			)
 
 	def on_submit(self):
@@ -230,6 +179,7 @@ class VacationSalary(AccountsController):
 		self.set_service_details()
 		self.set_total_service_years()  # For rule matching (from DOJ)
 		self.set_entitlement_from_rules()
+		self.set_encashment_details()  # Calculate already encashed and remaining
 		self.set_per_day_rate()
 		self.set_vacation_salary_amount()
 
@@ -289,6 +239,8 @@ class VacationSalary(AccountsController):
 
 	def set_entitlement_from_rules(self):
 		"""Match vacation salary rule and set entitlement."""
+		from hrms_qatar.hrms_qatar.utils.vacation_salary import get_vacation_salary_rule
+
 		# Use total_service_years (from DOJ) for rule matching, not years_of_service (from rejoining)
 		rule = get_vacation_salary_rule(self.employee, self.total_service_years)
 
@@ -318,6 +270,35 @@ class VacationSalary(AccountsController):
 			self.annual_entitlement = 0
 			self.vacation_days_entitled = 0
 			self.calculation_formula = None
+
+	def set_encashment_details(self):
+		"""Calculate days already encashed and remaining days."""
+		if not self.employee or not self.calculation_start_date:
+			self.days_already_encashed = 0
+			self.remaining_days = flt(self.vacation_days_entitled, 1)
+			return
+
+		# Get days already encashed from previous submitted vacation salary records
+		# with same calculation_start_date (same service period)
+		already_encashed = frappe.db.sql(
+			"""
+			SELECT COALESCE(SUM(days_to_encash), 0) as total_encashed
+			FROM `tabVacation Salary`
+			WHERE employee = %s
+				AND calculation_start_date = %s
+				AND docstatus = 1
+				AND name != %s
+			""",
+			(self.employee, self.calculation_start_date, self.name or ""),
+			as_dict=True
+		)
+
+		self.days_already_encashed = flt(already_encashed[0].total_encashed if already_encashed else 0, 1)
+		self.remaining_days = flt(flt(self.vacation_days_entitled) - flt(self.days_already_encashed), 1)
+
+		# Default days_to_encash to remaining days if not set or if greater than remaining
+		if not self.days_to_encash or flt(self.days_to_encash) > flt(self.remaining_days):
+			self.days_to_encash = self.remaining_days
 
 	def set_per_day_rate(self):
 		"""Get per-day rate from Salary Structure."""
@@ -372,9 +353,11 @@ class VacationSalary(AccountsController):
 		self.per_day_rate = flt(rate, self.precision("per_day_rate"))
 
 	def set_vacation_salary_amount(self):
-		"""Calculate total vacation salary amount."""
+		"""Calculate total vacation salary amount based on days_to_encash."""
+		# Use days_to_encash for partial encashment support
+		days_for_calculation = flt(self.days_to_encash) or flt(self.vacation_days_entitled)
 		self.vacation_salary_amount = flt(
-			flt(self.vacation_days_entitled) * flt(self.per_day_rate),
+			flt(days_for_calculation) * flt(self.per_day_rate),
 			self.precision("vacation_salary_amount")
 		)
 
@@ -513,46 +496,3 @@ class VacationSalary(AccountsController):
 		)
 
 		return gl_entry
-
-
-def get_vacation_salary_rule(employee, years_of_service):
-	"""
-	Get matching vacation salary rule based on service years and department.
-
-	Priority:
-	1. Rules with matching department (more specific)
-	2. Rules without department (generic)
-	3. Within same specificity, use priority field
-	"""
-	department = frappe.db.get_value("Employee", employee, "department")
-	settings = frappe.get_single("HRMS Qatar Settings")
-
-	if not settings.vacation_salary_rules:
-		return None
-
-	matching_rules = []
-	for rule in settings.vacation_salary_rules:
-		# Check minimum service years
-		if years_of_service < flt(rule.min_service_years):
-			continue
-
-		# Check maximum service years (0 means no limit)
-		if rule.max_service_years and years_of_service >= flt(rule.max_service_years):
-			continue
-
-		# Check department match
-		if rule.department and rule.department != department:
-			continue
-
-		# Calculate specificity score
-		# Department match gets higher priority (1000 bonus)
-		# Lower priority number = higher priority
-		specificity = (1000 if rule.department else 0) - (rule.priority or 0)
-		matching_rules.append((specificity, rule))
-
-	if matching_rules:
-		# Sort by specificity (descending) to get most specific rule first
-		matching_rules.sort(key=lambda x: x[0], reverse=True)
-		return matching_rules[0][1]
-
-	return None

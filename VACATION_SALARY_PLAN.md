@@ -18,24 +18,72 @@ Vacation Salary (Leave Salary) is a Middle East HR requirement where employees r
    - Links to Vacation Request (optional)
    - Uses Salary Structure for per-day rate calculation
    - Resets calculation on Employee Rejoining
+5. **Partial Encashment** - Allow encashing portion of entitled days
+6. **Liability Tracking** - Track remaining vacation salary for finance accruals
 
 ---
 
-## Components to Implement
+## Implementation Status
 
-### 1. Vacation Salary Rule (Child Table)
+### Completed Features
 
-**DocType Name:** Vacation Salary Rule
-**Parent:** HRMS Qatar Settings
+- [x] Vacation Salary Rule child doctype
+- [x] HRMS Qatar Settings - vacation salary configuration
+- [x] Vacation Salary doctype with all fields
+- [x] Rule matching logic (by service years and department)
+- [x] Entitlement calculation with pro-rating
+- [x] Per-day rate calculation (formula-based and fixed)
+- [x] Additional Salary creation on submit
+- [x] GL Entry creation for Payment Entry mode
+- [x] `set_total_advance_paid()` for Payment Entry integration
+- [x] Status management (Draft/Unpaid/Paid/Cancelled)
+- [x] Client script for form behavior
+- [x] Vacation Request link
+- [x] Duplicate/overlap validation with warnings
+- [x] Currency precision handling
+- [x] Total Service Years for rule matching (from DOJ)
+- [x] Years of Service for pro-rating (from rejoining)
+- [x] Salary Slip hook for status update
+- [x] Partial encashment support
+- [x] Employee Liability Report - As of Date filter
+- [x] Utility functions module
 
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| rule_name | Data | | Description (e.g., "Admin < 5 years") |
-| min_service_years | Float | | Minimum years (inclusive), default 0 |
-| max_service_years | Float | | Maximum years (0 = unlimited) |
-| department | Link | Department | Specific department (blank = all) |
-| annual_vacation_days | Int | | Days entitled per year |
-| priority | Int | | Rule matching priority (lower = higher priority) |
+---
+
+## Key Concepts
+
+### Service Period Calculation
+
+| Concept | Description | Used For |
+|---------|-------------|----------|
+| **Calculation Start Date** | Last rejoining date OR date of joining | Pro-rating entitlement |
+| **Calculation Date** | Date up to which entitlement is calculated | End of calculation period |
+| **Days Worked** | `calculation_date - calculation_start_date` | Pro-rating |
+| **Years of Service** | `days_worked / days_in_year` | Pro-rating entitlement |
+| **Total Service Years** | `(calculation_date - date_of_joining) / days_in_year` | Rule matching |
+
+### Days in Year Setting
+
+Configurable in HRMS Qatar Settings:
+
+| Value | Description | Use Case |
+|-------|-------------|----------|
+| 365 | Standard calendar year | Most common |
+| 360 | 12 months x 30 days | Banking/Financial calculation |
+| 335 | 11 months working year | Companies where 11 months = 1 year |
+
+### Vacation Salary Rules
+
+Rules determine annual vacation days entitlement based on:
+- **Min/Max Service Years**: Years of service range for the rule
+- **Department**: Optional - makes rule specific to a department
+- **Priority**: Lower number = higher priority (within same specificity)
+- **Annual Vacation Days**: Days entitled per year
+
+**Rule Matching Priority:**
+1. Rules with matching department (more specific, +1000 score)
+2. Rules without department (generic)
+3. Within same specificity, use priority field (lower = better)
 
 **Example Rules:**
 
@@ -45,124 +93,130 @@ Vacation Salary (Leave Salary) is a Middle East HR requirement where employees r
 | 2 | General < 5 years | 0 | 5 | | 21 |
 | 3 | All 5+ years | 5 | 0 | | 30 |
 
-**Rule Matching Logic:**
-1. Filter rules where `min_service_years <= employee_years`
-2. If `max_service_years > 0`, also check `employee_years < max_service_years`
-3. If department specified, match employee's department
-4. Rules with specific department have higher priority than generic rules
-5. Sort by priority field (ascending)
-6. Return first matching rule
+### Calculation Formulas
 
----
-
-### 2. HRMS Qatar Settings Updates
-
-Add new section for Vacation Salary configuration:
-
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| **Section: Vacation Salary** | | | |
-| vacation_salary_rules | Table | Vacation Salary Rule | Entitlement rules |
-| vacation_salary_component | Link | Salary Component | Component for Additional Salary |
-| days_in_year | Select | 365\n360\n335 | Days used for year calculation (default: 365) |
-| days_in_year_description | HTML | | Shows explanation of selected option |
-
-**Days in Year Options:**
-| Value | Description | Use Case |
-|-------|-------------|----------|
-| 365 | Standard calendar year | Most common |
-| 360 | 12 months × 30 days | Banking/Financial calculation |
-| 335 | 11 months working year | Companies where 11 months work = 1 year entitlement |
-
-**Calculation Formula:**
+**Pro-rated Entitlement:**
 ```
-years_of_service = days_worked / days_in_year
-vacation_days_entitled = (days_worked / days_in_year) × annual_entitlement
+vacation_days_entitled = (days_worked / days_in_year) x annual_vacation_days
+```
+
+**Vacation Salary Amount:**
+```
+vacation_salary_amount = days_to_encash x per_day_rate
 ```
 
 ---
 
-### 3. Vacation Salary (New DocType)
+## Components
+
+### 1. Vacation Salary Rule (Child Table)
+
+**DocType Name:** Vacation Salary Rule
+**Parent:** HRMS Qatar Settings
+**Location:** `hrms_qatar/doctype/vacation_salary_rule/`
+
+| Field | Type | Description |
+|-------|------|-------------|
+| rule_name | Data | Description (e.g., "Admin < 5 years") |
+| min_service_years | Float | Minimum years (inclusive), default 0 |
+| max_service_years | Float | Maximum years (0 = unlimited) |
+| department | Link | Specific department (blank = all) |
+| annual_vacation_days | Int | Days entitled per year |
+| priority | Int | Rule matching priority (lower = higher) |
+
+### 2. HRMS Qatar Settings
+
+**Location:** `hrms_qatar/doctype/hrms_qatar_settings/`
+
+**Vacation Salary Section:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| vacation_salary_component | Link | Salary Component for Additional Salary |
+| days_in_year | Select | 365, 360, or 335 |
+| vacation_salary_rules | Table | Entitlement rules |
+
+### 3. Vacation Salary (Main DocType)
+
+**Location:** `hrms_qatar/doctype/vacation_salary/`
 
 **DocType Properties:**
-- **Name:** Vacation Salary
-- **Module:** Hrms Qatar
 - **Is Submittable:** Yes
 - **Track Changes:** Yes
-- **Naming Rule:** By "Naming Series" field
+- **Naming Rule:** By "Naming Series" (HR-VSAL-.YYYY.-)
 - **Extends:** AccountsController (for GL entry support)
 
 #### Fields:
 
 **Section: Employee**
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| naming_series | Select | HR-VSAL-.YYYY.- | Configurable via Naming Series |
-| employee | Link | Employee | Required |
-| employee_name | Data | fetch_from: employee.employee_name | Read-only |
-| department | Link | Department, fetch_from: employee.department | Read-only |
-| company | Link | Company, fetch_from: employee.company | Required |
 
-**Column Break**
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| vacation_request | Link | Vacation Request | Optional link |
-| posting_date | Date | default: Today | Posting date |
-| calculation_date | Date | | Date for entitlement calculation (travel date), Required |
+| Field | Type | Description |
+|-------|------|-------------|
+| naming_series | Select | HR-VSAL-.YYYY.- |
+| employee | Link | Required |
+| employee_name | Data | Auto-fetched, read-only |
+| department | Link | Auto-fetched, read-only |
+| company | Link | Required |
+| vacation_request | Link | Optional link to Vacation Request |
+| posting_date | Date | Default: Today |
+| calculation_date | Date | Required - date for calculation |
 
 **Section: Service Calculation** (collapsible)
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| calculation_start_date | Date | | Last rejoining or DOJ, Read-only |
-| days_worked | Int | | Days from start to calculation_date, Read-only |
-| days_in_year_used | Int | | Days in year used for calculation (from settings), Read-only |
-| years_of_service | Float | precision: 2 | days_worked / days_in_year, Read-only |
 
-**Column Break**
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| matched_rule | Data | | Rule name that was matched, Read-only |
-| annual_entitlement | Int | | Days per year from rule, Read-only |
-| vacation_days_entitled | Float | precision: 1 | Pro-rated days, Read-only |
-| calculation_formula | Small Text | | Shows formula used (e.g., "1000 / 365 × 30 = 82.2"), Read-only |
+| Field | Type | Description |
+|-------|------|-------------|
+| calculation_start_date | Date | Last rejoining or DOJ, read-only |
+| days_worked | Int | Days from start to calculation_date |
+| days_in_year_used | Int | Days in year from settings |
+| years_of_service | Float | Current period (for pro-rating) |
+| total_service_years | Float | From DOJ (for rule matching) |
+| matched_rule | Data | Rule name that was matched |
+| annual_entitlement | Int | Days per year from rule |
+| vacation_days_entitled | Float | Pro-rated total entitlement |
+| calculation_formula | Small Text | Shows formula used |
+
+**Section: Encashment** (NEW)
+
+| Field | Type | Description |
+|-------|------|-------------|
+| days_already_encashed | Float | Days from previous records |
+| remaining_days | Float | Available for encashment |
+| days_to_encash | Float | Days to encash (editable) |
 
 **Section: Amount**
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| per_day_rate | Currency | options: currency | From Salary Structure (editable for override) |
-| vacation_salary_amount | Currency | options: currency | days × rate, Read-only |
+
+| Field | Type | Description |
+|-------|------|-------------|
+| per_day_rate | Currency | From Salary Structure (editable) |
+| vacation_salary_amount | Currency | days_to_encash x rate |
 
 **Section: Accounting**
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| pay_via_payment_entry | Check | default: 0 | Process via Payment Entry instead of Payroll |
-| expense_account | Link | Account | depends_on: pay_via_payment_entry, mandatory_depends_on |
-| payable_account | Link | Account | depends_on: pay_via_payment_entry, mandatory_depends_on |
 
-**Column Break**
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| currency | Link | Currency | fetch_from: company default, Read-only |
-| paid_amount | Currency | options: currency | depends_on: pay_via_payment_entry, Read-only |
+| Field | Type | Description |
+|-------|------|-------------|
+| pay_via_payment_entry | Check | Toggle payment mode |
+| expense_account | Link | For Payment Entry mode |
+| payable_account | Link | For Payment Entry mode |
+| currency | Link | From company default |
+| paid_amount | Currency | Updated by Payment Entry |
+| cost_center | Link | For Payment Entry mode |
 
-**Section: Accounting Dimensions** (depends_on: pay_via_payment_entry)
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| cost_center | Link | Cost Center | mandatory_depends_on: pay_via_payment_entry |
+**Section: Payroll**
 
-**Section: Payroll** (depends_on: eval:doc.pay_via_payment_entry==0)
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| payroll_date | Date | | For Additional Salary |
-| additional_salary | Link | Additional Salary | Created record, Read-only |
+| Field | Type | Description |
+|-------|------|-------------|
+| payroll_date | Date | For Additional Salary |
+| additional_salary | Link | Created record, read-only |
 
 **Section: More Info**
-| Field | Type | Options | Description |
-|-------|------|---------|-------------|
-| amended_from | Link | Vacation Salary | Standard amended from field |
-| status | Select | Draft\nUnpaid\nPaid\nCancelled | Read-only |
 
-**States (for status indicator):**
+| Field | Type | Description |
+|-------|------|-------------|
+| amended_from | Link | Standard amended from field |
+| status | Select | Draft/Unpaid/Paid/Cancelled |
+
+**States:**
+
 | Title | Color |
 |-------|-------|
 | Draft | Red |
@@ -172,354 +226,193 @@ vacation_days_entitled = (days_worked / days_in_year) × annual_entitlement
 
 ---
 
-### 4. Python Implementation
+## Partial Encashment Feature
 
-**File:** `vacation_salary.py`
+Employees can take partial vacation salary:
 
-```python
-# Copyright (c) 2026, Badeel Technology and contributors
-# For license information, please see license.txt
+1. System calculates total `vacation_days_entitled` based on rules
+2. Checks for previously submitted Vacation Salary records with same `calculation_start_date`
+3. Calculates: `remaining_days = vacation_days_entitled - days_already_encashed`
+4. User can set `days_to_encash` to any value up to `remaining_days`
+5. Amount is calculated based on `days_to_encash x per_day_rate`
 
-import frappe
-from frappe import _
-from frappe.utils import cint, flt, getdate, date_diff
+**Example:**
+```
+Employee entitled to 30 days:
+1. First encashment:  10 days -> remaining 20 days
+2. Second encashment: 15 days -> remaining 5 days
+3. Third encashment:   5 days -> remaining 0 days
+```
 
-from erpnext.accounts.general_ledger import make_gl_entries
-from erpnext.controllers.accounts_controller import AccountsController
+**Validation:**
+- `days_to_encash` cannot exceed `remaining_days`
+- Multiple records with same `calculation_start_date` are allowed
+- Overlapping periods with different start dates are blocked
 
-from hrms.hr.utils import set_employee_name, validate_active_employee
+---
 
+## Payment Modes
 
-class VacationSalary(AccountsController):
-    def validate(self):
-        set_employee_name(self)
-        validate_active_employee(self.employee)
-        self.calculation_date = self.calculation_date or getdate()
-        self.calculate_vacation_salary()
-        self.set_status()
+### Mode 1: Additional Salary (Payroll)
 
-    def before_submit(self):
-        if not self.vacation_salary_amount or self.vacation_salary_amount <= 0:
-            frappe.throw(_("Cannot submit with zero or negative vacation salary amount"))
+Default mode (`pay_via_payment_entry = 0`)
 
-    def on_submit(self):
-        if self.pay_via_payment_entry:
-            self.create_gl_entries()
-        else:
-            self.create_additional_salary()
+**Flow:**
+1. On submit, creates Additional Salary
+2. Additional Salary picked up in Payroll Entry
+3. Processed through Salary Slip
+4. When Salary Slip submitted -> status = "Paid"
 
-    def on_cancel(self):
-        if self.additional_salary:
-            frappe.get_doc("Additional Salary", self.additional_salary).cancel()
-            self.db_set("additional_salary", "")
+**Hook:** Salary Slip on_submit/on_cancel updates Vacation Salary status
 
-        if self.pay_via_payment_entry:
-            self.create_gl_entries(cancel=True)
-            self.ignore_linked_doctypes = ["GL Entry", "Payment Ledger Entry"]
+### Mode 2: Payment Entry (Direct Payment)
 
-        self.set_status(update=True)
+Enabled via `pay_via_payment_entry = 1`
 
-    @frappe.whitelist()
-    def calculate_vacation_salary(self):
-        """Calculate vacation salary based on service period and rules."""
-        self.set_calculation_start_date()
-        self.set_service_details()
-        self.set_entitlement_from_rules()
-        self.set_per_day_rate()
-        self.set_vacation_salary_amount()
+**Flow:**
+1. On submit, creates GL entries:
+   - Debit: Expense Account
+   - Credit: Payable Account (party = Employee)
+2. User creates Payment Entry against employee
+3. Payment Entry reconciles with Vacation Salary
+4. When fully paid -> status = "Paid"
 
-    def set_calculation_start_date(self):
-        """Get start date: last rejoining > opening_last_rejoining_date > DOJ"""
-        from hrms_qatar.hrms_qatar.doctype.employee_rejoining.employee_rejoining import (
-            get_last_rejoining_date,
-        )
-
-        start_date = get_last_rejoining_date(self.employee)
-        if not start_date:
-            start_date = frappe.db.get_value("Employee", self.employee, "date_of_joining")
-
-        self.calculation_start_date = start_date
-
-    def set_service_details(self):
-        """Calculate days worked and years of service."""
-        if not self.calculation_start_date or not self.calculation_date:
-            return
-
-        start = getdate(self.calculation_start_date)
-        end = getdate(self.calculation_date)
-
-        if start >= end:
-            frappe.throw(_("Calculation start date must be before calculation date"))
-
-        self.days_worked = date_diff(end, start)
-
-        # Get days_in_year from settings (default 365)
-        settings = frappe.get_single("HRMS Qatar Settings")
-        days_in_year = cint(settings.days_in_year) or 365
-
-        self.days_in_year_used = days_in_year
-        self.years_of_service = flt(self.days_worked / days_in_year, 2)
-
-    def set_entitlement_from_rules(self):
-        """Match vacation salary rule and set entitlement."""
-        rule = get_vacation_salary_rule(self.employee, self.years_of_service)
-
-        if rule:
-            self.matched_rule = rule.rule_name
-            self.annual_entitlement = rule.annual_vacation_days
-
-            # Get days_in_year from settings (default 365)
-            settings = frappe.get_single("HRMS Qatar Settings")
-            days_in_year = cint(settings.days_in_year) or 365
-
-            self.vacation_days_entitled = flt(
-                (self.days_worked / days_in_year) * rule.annual_vacation_days, 1
-            )
-
-            # Store calculation formula for display
-            self.calculation_formula = (
-                f"({self.days_worked} / {days_in_year}) × {rule.annual_vacation_days} = {self.vacation_days_entitled}"
-            )
-        else:
-            frappe.msgprint(
-                _("No matching Vacation Salary Rule found. Please configure rules in HRMS Qatar Settings."),
-                alert=True,
-                indicator="orange"
-            )
-            self.matched_rule = None
-            self.annual_entitlement = 0
-            self.vacation_days_entitled = 0
-
-    def set_per_day_rate(self):
-        """Get per-day rate from Salary Structure."""
-        if self.per_day_rate:  # Allow manual override
-            return
-
-        from hrms.payroll.doctype.salary_structure_assignment.salary_structure_assignment import (
-            get_assigned_salary_structure,
-        )
-
-        salary_structure = get_assigned_salary_structure(self.employee, self.calculation_date)
-        if not salary_structure:
-            frappe.msgprint(_("No Salary Structure assigned"), alert=True)
-            self.per_day_rate = 0
-            return
-
-        structure_doc = frappe.get_cached_doc("Salary Structure", salary_structure)
-
-        # Check if formula-based calculation is enabled
-        if (
-            structure_doc.get("custom_leave_encashment_based_on_formula")
-            and structure_doc.get("custom_leave_encashment_formula")
-        ):
-            from hrms_qatar.hrms_qatar.overrides.leave_encashment import evaluate_encashment_formula
-            self.per_day_rate = evaluate_encashment_formula(
-                self.employee,
-                salary_structure,
-                self.calculation_date,
-                structure_doc.custom_leave_encashment_formula
-            )
-            return
-
-        # Fallback to fixed rate
-        rate = frappe.db.get_value(
-            "Salary Structure Assignment",
-            filters={
-                "employee": self.employee,
-                "salary_structure": salary_structure,
-                "docstatus": 1,
-                "from_date": ["<=", self.calculation_date],
-            },
-            fieldname="leave_encashment_amount_per_day",
-            order_by="from_date desc",
-        )
-
-        if not rate:
-            rate = frappe.db.get_value(
-                "Salary Structure", salary_structure, "leave_encashment_amount_per_day"
-            )
-
-        self.per_day_rate = flt(rate)
-
-    def set_vacation_salary_amount(self):
-        """Calculate total vacation salary amount."""
-        self.vacation_salary_amount = flt(self.vacation_days_entitled) * flt(self.per_day_rate)
-
-    def set_status(self, update=False):
-        """Set document status based on payment state."""
-        precision = self.precision("paid_amount")
-        status = None
-
-        if self.docstatus == 0:
-            status = "Draft"
-        elif self.docstatus == 2:
-            status = "Cancelled"
-        elif self.docstatus == 1:
-            if self.pay_via_payment_entry:
-                if flt(self.paid_amount, precision) >= flt(self.vacation_salary_amount, precision):
-                    status = "Paid"
-                else:
-                    status = "Unpaid"
-            else:
-                # For Additional Salary mode, check if salary slip is submitted
-                if self.is_additional_salary_processed():
-                    status = "Paid"
-                else:
-                    status = "Unpaid"
-
-        if update:
-            self.db_set("status", status)
-            self.notify_update()
-        else:
-            self.status = status
-
-    def is_additional_salary_processed(self):
-        """Check if Additional Salary has been processed in a Salary Slip."""
-        if not self.additional_salary:
-            return False
-
-        # Check if any submitted salary slip contains this additional salary
-        return frappe.db.exists(
-            "Salary Detail",
-            {
-                "parenttype": "Salary Slip",
-                "docstatus": 1,
-                "additional_salary": self.additional_salary
-            }
-        )
-
-    def create_additional_salary(self):
-        """Create Additional Salary for payroll processing."""
-        settings = frappe.get_single("HRMS Qatar Settings")
-        if not settings.vacation_salary_component:
-            frappe.throw(_("Please set Vacation Salary Component in HRMS Qatar Settings"))
-
-        additional_salary = frappe.new_doc("Additional Salary")
-        additional_salary.company = self.company
-        additional_salary.employee = self.employee
-        additional_salary.currency = self.currency
-        additional_salary.salary_component = settings.vacation_salary_component
-        additional_salary.payroll_date = self.payroll_date or self.calculation_date
-        additional_salary.amount = self.vacation_salary_amount
-        additional_salary.overwrite_salary_structure_amount = 0
-        additional_salary.ref_doctype = self.doctype
-        additional_salary.ref_docname = self.name
-        additional_salary.submit()
-
-        self.db_set("additional_salary", additional_salary.name)
-
-    def set_total_advance_paid(self):
-        """Update paid amount from Payment Ledger (called by Payment Entry)."""
-        from frappe.query_builder.functions import Abs, Sum
-
-        aple = frappe.qb.DocType("Advance Payment Ledger Entry")
-        paid_amount = (
-            frappe.qb.from_(aple)
-            .select(Abs(Sum(aple.amount)).as_("paid_amount"))
-            .where(
-                (aple.company == self.company)
-                & (aple.against_voucher_type == self.doctype)
-                & (aple.against_voucher_no == self.name)
-                & (aple.delinked == 0)
-            )
-        ).run(as_dict=True)[0].paid_amount or 0
-
-        if flt(paid_amount) > self.vacation_salary_amount:
-            frappe.throw(_("Paid Amount cannot be greater than Vacation Salary Amount"))
-
-        self.db_set("paid_amount", paid_amount)
-        self.set_status(update=True)
-
-    def create_gl_entries(self, cancel=False):
-        """Create GL entries for Payment Entry mode."""
-        gl_entries = self.get_gl_entries()
-        make_gl_entries(gl_entries, cancel)
-
-    def get_gl_entries(self):
-        """Get GL entry list for vacation salary."""
-        gl_entry = []
-
-        # Payable entry (Credit)
-        gl_entry.append(
-            self.get_gl_dict(
-                {
-                    "account": self.payable_account,
-                    "credit": self.vacation_salary_amount,
-                    "credit_in_account_currency": self.vacation_salary_amount,
-                    "against": self.expense_account,
-                    "party_type": "Employee",
-                    "party": self.employee,
-                    "against_voucher_type": self.doctype,
-                    "against_voucher": self.name,
-                    "cost_center": self.cost_center,
-                },
-                item=self,
-            )
-        )
-
-        # Expense entry (Debit)
-        gl_entry.append(
-            self.get_gl_dict(
-                {
-                    "account": self.expense_account,
-                    "debit": self.vacation_salary_amount,
-                    "debit_in_account_currency": self.vacation_salary_amount,
-                    "against": self.payable_account,
-                    "cost_center": self.cost_center,
-                },
-                item=self,
-            )
-        )
-
-        return gl_entry
-
-
-def get_vacation_salary_rule(employee, years_of_service):
-    """
-    Get matching vacation salary rule based on service years and department.
-
-    Priority:
-    1. Rules with matching department (more specific)
-    2. Rules without department (generic)
-    3. Within same specificity, use priority field
-    """
-    department = frappe.db.get_value("Employee", employee, "department")
-    settings = frappe.get_single("HRMS Qatar Settings")
-
-    if not settings.vacation_salary_rules:
-        return None
-
-    matching_rules = []
-    for rule in settings.vacation_salary_rules:
-        # Check minimum service years
-        if years_of_service < flt(rule.min_service_years):
-            continue
-
-        # Check maximum service years (0 means no limit)
-        if rule.max_service_years and years_of_service >= flt(rule.max_service_years):
-            continue
-
-        # Check department match
-        if rule.department and rule.department != department:
-            continue
-
-        # Calculate specificity score
-        # Department match gets higher priority (1000 bonus)
-        # Lower priority number = higher priority
-        specificity = (1000 if rule.department else 0) - (rule.priority or 0)
-        matching_rules.append((specificity, rule))
-
-    if matching_rules:
-        # Sort by specificity (descending) to get most specific rule first
-        matching_rules.sort(key=lambda x: x[0], reverse=True)
-        return matching_rules[0][1]
-
-    return None
+**GL Entries:**
+```
++------------------+--------+--------+
+| Account          | Debit  | Credit |
++------------------+--------+--------+
+| Expense Account  | Amount |        |
+| Payable Account  |        | Amount |
++------------------+--------+--------+
+Party: Employee (on Payable Account)
 ```
 
 ---
 
-### 5. Workflow
+## Per Day Rate Calculation
+
+Rate is determined in this priority:
+
+1. **Formula-based:** If Salary Structure has `custom_leave_encashment_based_on_formula` enabled, evaluates `custom_leave_encashment_formula`
+2. **Assignment Rate:** `leave_encashment_amount_per_day` from Salary Structure Assignment
+3. **Structure Rate:** `leave_encashment_amount_per_day` from Salary Structure
+
+---
+
+## Utility Functions
+
+**Location:** `hrms_qatar/utils/vacation_salary.py`
+
+| Function | Description |
+|----------|-------------|
+| `get_vacation_salary_settings()` | Get HRMS Qatar Settings singleton |
+| `get_days_in_year()` | Get days in year setting |
+| `get_calculation_start_date(employee)` | Get start date (rejoining or DOJ) |
+| `get_total_service_years(employee, date)` | Calculate years from DOJ |
+| `get_service_period_details(employee, date)` | Get all service period info |
+| `get_vacation_salary_rule(employee, years)` | Match rule by service years |
+| `get_vacation_days_entitled(employee, date)` | Calculate pro-rated entitlement |
+| `get_per_day_rate(employee, date)` | Get rate from salary structure |
+| `get_days_already_encashed(employee, start_date)` | Get encashed days from records |
+| `calculate_vacation_salary(employee, date)` | Full calculation with all details |
+
+**Return values from `calculate_vacation_salary()`:**
+- `vacation_days_entitled` - Total entitled days
+- `days_already_encashed` - Days already claimed
+- `remaining_days` - Days available for encashment
+- `annual_entitlement` - Days per year from rule
+- `matched_rule` - Rule name
+- `per_day_rate` - Rate per day
+- `vacation_salary_amount` - Full entitlement amount
+- `remaining_vacation_salary` - Liability (remaining amount)
+- `service_details` - Service period details
+
+---
+
+## Employee Liability Report
+
+**Location:** `hrms_qatar/report/employee_liability/`
+
+### Features
+
+- Shows **remaining** vacation salary liability (not full entitlement)
+- **As of Date** filter for accrual calculations
+- Combines vacation salary, gratuity, and advances
+- PDF/Print export for individual employees
+- Summary cards with totals
+- Chart visualization
+
+### Filters
+
+| Filter | Type | Description |
+|--------|------|-------------|
+| Company | Link | Required |
+| As of Date | Date | Default: Today - for accrual calculations |
+| Department | Link | Optional |
+| Employee | Link | Optional |
+
+### Columns
+
+| Column | Description |
+|--------|-------------|
+| Employee ID | Employee ID |
+| Employee Name | Employee name |
+| Department | Employee department |
+| Date of Joining | DOJ |
+| Years of Service | Calculated as of the report date |
+| Remaining Days | Vacation days not yet encashed |
+| Vacation Salary Liability | Amount for remaining days |
+| Gratuity Amount | Calculated gratuity |
+| Advances Outstanding | Employee advances not returned |
+| Total Liability | Vacation Salary + Gratuity |
+
+---
+
+## File Structure
+
+```
+hrms_qatar/
+├── doctype/
+│   ├── hrms_qatar_settings/
+│   │   ├── hrms_qatar_settings.json
+│   │   └── hrms_qatar_settings.py
+│   ├── vacation_salary/
+│   │   ├── vacation_salary.json
+│   │   ├── vacation_salary.py
+│   │   └── vacation_salary.js
+│   └── vacation_salary_rule/
+│       ├── vacation_salary_rule.json
+│       └── vacation_salary_rule.py
+├── overrides/
+│   └── salary_slip.py          # Status update hook
+├── report/
+│   └── employee_liability/
+│       ├── employee_liability.json
+│       ├── employee_liability.py
+│       └── employee_liability.js
+├── utils/
+│   └── vacation_salary.py      # Shared utility functions
+└── hooks.py                    # Salary Slip doc_events
+```
+
+---
+
+## Hooks Configuration
+
+```python
+# hooks.py
+doc_events = {
+    "Salary Slip": {
+        "on_submit": "hrms_qatar.hrms_qatar.overrides.salary_slip.update_vacation_salary_status",
+        "on_cancel": "hrms_qatar.hrms_qatar.overrides.salary_slip.update_vacation_salary_status",
+    },
+}
+```
+
+---
+
+## Workflow
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -535,10 +428,19 @@ Vacation Salary (Draft)
     ├─── On Validate ───────────────────────────────────────────┐
     │    1. Get calculation_start_date (last rejoining or DOJ)  │
     │    2. Calculate days_worked and years_of_service          │
-    │    3. Match vacation salary rule (by years + department)  │
-    │    4. Calculate vacation_days_entitled (pro-rated)        │
-    │    5. Get per_day_rate from Salary Structure              │
-    │    6. Calculate vacation_salary_amount                    │
+    │    3. Calculate total_service_years from DOJ              │
+    │    4. Match vacation salary rule (by total years + dept)  │
+    │    5. Calculate vacation_days_entitled (pro-rated)        │
+    │    6. Get days_already_encashed from previous records     │
+    │    7. Calculate remaining_days                            │
+    │    8. Set days_to_encash (default to remaining)           │
+    │    9. Get per_day_rate from Salary Structure              │
+    │   10. Calculate vacation_salary_amount                    │
+    └───────────────────────────────────────────────────────────┘
+    │
+    ├─── Before Submit ─────────────────────────────────────────┐
+    │    1. Validate days_to_encash <= remaining_days           │
+    │    2. Validate no overlapping periods (different starts)  │
     └───────────────────────────────────────────────────────────┘
     │
     ▼
@@ -570,92 +472,76 @@ Employee Rejoining (Submit)
     │
     ▼
 Resets calculation_start_date for next Vacation Salary
+(Previous period's remaining days are lost/reset)
 ```
 
 ---
 
-### 6. Integration Points
+## Validation Rules
 
-#### A. Vacation Request
-- Add button "Create Vacation Salary" when `vacation_salary = Allowed` and submitted
-- Show linked Vacation Salary in dashboard/links
+### Warning (on validate)
 
-#### B. Employee Rejoining
-- `get_last_rejoining_date()` function returns latest rejoining date
+- Shows info about existing encashments for same service period
+- Warns about overlapping periods with different start dates
+
+### Block (on submit)
+
+- `days_to_encash` cannot exceed `remaining_days`
+- Overlapping periods with different `calculation_start_date` are blocked
+- Zero or negative amount is blocked
+
+---
+
+## Integration Points
+
+### A. Vacation Request
+- Optional link to track which vacation the salary is for
+- Filter shows only approved requests for selected employee
+
+### B. Employee Rejoining
+- `get_last_rejoining_date()` returns latest rejoining date
 - Automatically affects next Vacation Salary calculation
+- Resets service period for pro-rating
 
-#### C. Salary Structure
-- Uses existing `custom_leave_encashment_based_on_formula` and `custom_leave_encashment_formula`
+### C. Salary Structure
+- Uses `custom_leave_encashment_based_on_formula` and `custom_leave_encashment_formula`
 - Falls back to `leave_encashment_amount_per_day`
 
-#### D. Payment Entry
+### D. Payment Entry
 - Vacation Salary appears in "Get Outstanding Invoices" (via party = Employee)
 - `set_total_advance_paid()` called to update `paid_amount`
 - Status updated automatically
 
-#### E. Payroll (Salary Slip)
+### E. Payroll (Salary Slip)
 - Additional Salary appears in earnings
-- When Salary Slip submitted, Vacation Salary status → "Paid"
+- Hook updates Vacation Salary status on submit/cancel
+
+### F. Employee Liability Report
+- Uses shared utility functions
+- Shows remaining liability (not full entitlement)
+- As of Date filter for accrual calculations
 
 ---
 
-### 7. Files to Create
+## Answered Questions
 
-| File | Type | Description |
-|------|------|-------------|
-| `vacation_salary_rule/vacation_salary_rule.json` | DocType | Child table for rules |
-| `vacation_salary/vacation_salary.json` | DocType | Main doctype |
-| `vacation_salary/vacation_salary.py` | Controller | Python logic |
-| `vacation_salary/vacation_salary.js` | Client Script | Form behavior |
+1. **Partial payment** - Yes, partial encashment is supported. Employee can encash any portion of remaining days.
 
-### 8. Files to Modify
+2. **Multiple Vacation Salaries** - Yes, multiple records allowed for same service period (partial encashment). System tracks cumulative days.
 
-| File | Changes |
-|------|---------|
-| `hrms_qatar_settings.json` | Add vacation_salary_rules table, vacation_salary_component field |
-| `vacation_request.js` | Add "Create Vacation Salary" button |
-| `hooks.py` | Add Payment Entry hook if needed |
+3. **Deductions** - No automatic deductions. Full amount is paid for days encashed.
+
+4. **Previous vacation salary** - System tracks `days_already_encashed` and shows `remaining_days`. New encashment only for remaining.
 
 ---
 
-### 9. Implementation Steps
+## Future Enhancements
 
-#### Phase 1: Core Setup
-- [ ] Create Vacation Salary Rule child doctype
-- [ ] Update HRMS Qatar Settings with vacation salary fields
-- [ ] Create Vacation Salary doctype (JSON)
-
-#### Phase 2: Python Logic
-- [ ] Implement VacationSalary controller (extends AccountsController)
-- [ ] Implement rule matching logic
-- [ ] Implement entitlement calculation
-- [ ] Implement per-day rate calculation
-
-#### Phase 3: Payment Integration
-- [ ] Additional Salary creation on submit
-- [ ] GL Entry creation for Payment Entry mode
-- [ ] `set_total_advance_paid()` for Payment Entry integration
-- [ ] Status management
-
-#### Phase 4: UI & Integration
-- [ ] Client script for form behavior
-- [ ] Add "Create Vacation Salary" button to Vacation Request
-- [ ] Dashboard links
-
-#### Phase 5: Testing
-- [ ] Test rule matching with various scenarios
-- [ ] Test Additional Salary flow
-- [ ] Test Payment Entry flow
-- [ ] Test cancellation
-
----
-
-## Questions to Clarify
-
-1. **Partial payment** - Should we allow partial payment via Payment Entry? (Leave Encashment does not)
-2. **Multiple Vacation Salaries** - Can employee have multiple unpaid vacation salaries?
-3. **Deductions** - Should any deductions be applied to vacation salary?
-4. **Previous vacation salary** - Should we deduct previously paid vacation salary for same period?
+- [ ] Bulk vacation salary creation
+- [ ] Integration with Leave Application for automatic vacation salary
+- [ ] Email notifications on status changes
+- [ ] Vacation salary report with period-wise breakdown
+- [ ] Vacation Request "Create Vacation Salary" button
 
 ---
 

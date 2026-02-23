@@ -11,33 +11,11 @@ def execute(filters=None):
 	filters = filters or {}
 	columns = get_columns()
 
-	# Get configured leave types once
-	leave_types = get_liability_leave_types()
-
-	data, summary_data = get_data(filters, leave_types)
-	message = get_summary_message(summary_data, leave_types)
+	data, summary_data = get_data(filters)
+	message = get_summary_message(summary_data)
 	chart = get_chart_data(summary_data)
 
 	return columns, data, message, chart
-
-
-def get_liability_leave_types():
-	"""Get leave types from HRMS Qatar Settings."""
-	try:
-		settings = frappe.get_single("HRMS Qatar Settings")
-		if settings.liability_leave_types:
-			return [d.leave_type for d in settings.liability_leave_types]
-	except Exception:
-		pass
-
-	# Fallback to all encashable leave types
-	encashable = frappe.get_all(
-		"Leave Type",
-		filters={"allow_encashment": 1},
-		pluck="name"
-	)
-
-	return encashable or ["Annual Leave"]
 
 
 def get_columns():
@@ -76,17 +54,17 @@ def get_columns():
 			"width": 110,
 		},
 		{
-			"fieldname": "leave_balance",
-			"label": _("Leave Balance (Days)"),
+			"fieldname": "vacation_days_entitled",
+			"label": _("Remaining Days"),
 			"fieldtype": "Float",
 			"precision": 1,
-			"width": 140,
+			"width": 120,
 		},
 		{
-			"fieldname": "leave_salary_amount",
-			"label": _("Leave Salary Amount"),
+			"fieldname": "vacation_salary_amount",
+			"label": _("Vacation Salary Liability"),
 			"fieldtype": "Currency",
-			"width": 160,
+			"width": 170,
 		},
 		{
 			"fieldname": "gratuity_amount",
@@ -109,7 +87,7 @@ def get_columns():
 	]
 
 
-def get_data(filters, leave_types=None):
+def get_data(filters):
 	"""Fetch employee data with liability calculations."""
 	employee_filters = {"status": "Active"}
 
@@ -136,32 +114,29 @@ def get_data(filters, leave_types=None):
 		order_by="employee_name",
 	)
 
-	if leave_types is None:
-		leave_types = get_liability_leave_types()
-
 	data = []
 	summary_data = {
 		"total_employees": 0,
-		"total_leave_salary": 0,
+		"total_vacation_salary": 0,
 		"total_gratuity": 0,
 		"total_advances": 0,
 		"total_liability": 0,
 	}
 
-	today_date = getdate(today())
+	# Use as_of_date filter for calculation, default to today
+	as_of_date = getdate(filters.get("as_of_date")) if filters.get("as_of_date") else getdate(today())
 
 	for emp in employees:
-		# Calculate years of service
+		# Calculate years of service as of the specified date
 		years_of_service = 0
 		if emp.date_of_joining:
-			end_date = emp.relieving_date or today_date
+			end_date = emp.relieving_date or as_of_date
 			days_worked = date_diff(end_date, emp.date_of_joining)
 			years_of_service = flt(days_worked / 365, 2)
 
-		# Get leave balance and salary amount
-		leave_balance, leave_salary_amount = get_leave_balance_and_salary(
-			emp.employee, emp.company, leave_types
-		)
+		# Get vacation salary using utility function with as_of_date
+		# This returns remaining vacation salary (after encashments)
+		vacation_days, vacation_salary_amount = get_vacation_salary_for_report(emp.employee, as_of_date)
 
 		# Get gratuity amount
 		gratuity_amount = get_gratuity_amount(emp.employee, years_of_service, emp.company)
@@ -169,13 +144,13 @@ def get_data(filters, leave_types=None):
 		# Get outstanding advances
 		total_advances = get_outstanding_advances(emp.employee)
 
-		# Calculate total liability (leave salary + gratuity - advances owed back)
-		# Liability is what company owes to employee
-		total_liability = flt(leave_salary_amount) + flt(gratuity_amount)
+		# Calculate total liability (vacation salary + gratuity)
+		# Liability is what company owes to employee (remaining, not yet encashed)
+		total_liability = flt(vacation_salary_amount) + flt(gratuity_amount)
 
 		# Update summary
 		summary_data["total_employees"] += 1
-		summary_data["total_leave_salary"] += flt(leave_salary_amount)
+		summary_data["total_vacation_salary"] += flt(vacation_salary_amount)
 		summary_data["total_gratuity"] += flt(gratuity_amount)
 		summary_data["total_advances"] += flt(total_advances)
 		summary_data["total_liability"] += flt(total_liability)
@@ -186,8 +161,8 @@ def get_data(filters, leave_types=None):
 			"department": emp.department,
 			"date_of_joining": emp.date_of_joining,
 			"years_of_service": years_of_service,
-			"leave_balance": leave_balance,
-			"leave_salary_amount": leave_salary_amount,
+			"vacation_days_entitled": vacation_days,
+			"vacation_salary_amount": vacation_salary_amount,
 			"gratuity_amount": gratuity_amount,
 			"total_advances": total_advances,
 			"total_liability": total_liability,
@@ -204,8 +179,8 @@ def get_data(filters, leave_types=None):
 			"department": "",
 			"date_of_joining": None,
 			"years_of_service": None,
-			"leave_balance": None,
-			"leave_salary_amount": summary_data["total_leave_salary"],
+			"vacation_days_entitled": None,
+			"vacation_salary_amount": summary_data["total_vacation_salary"],
 			"gratuity_amount": summary_data["total_gratuity"],
 			"total_advances": summary_data["total_advances"],
 			"total_liability": summary_data["total_liability"],
@@ -215,116 +190,26 @@ def get_data(filters, leave_types=None):
 	return data, summary_data
 
 
-def get_leave_balance_and_salary(employee, company, leave_types=None):
+def get_vacation_salary_for_report(employee, calculation_date=None):
 	"""
-	Get total leave balance and calculate leave salary amount.
-	Uses the same calculation method as Leave Encashment.
-	Returns (total_balance, leave_salary_amount)
+	Get vacation salary details for report using shared utility.
+	Returns (remaining_days, remaining_vacation_salary) - the actual liability.
+
+	The remaining amount excludes days already encashed through
+	submitted Vacation Salary records.
 	"""
-	total_balance = 0
-	leave_salary_amount = 0
-
 	try:
-		if leave_types is None:
-			leave_types = get_liability_leave_types()
+		from hrms_qatar.hrms_qatar.utils.vacation_salary import calculate_vacation_salary
 
-		# Get per day encashment rate from salary structure assignment
-		per_day_rate = get_leave_encashment_rate(employee)
-
-		# Import the same function used in Leave Encashment
-		from hrms.hr.doctype.leave_application.leave_application import get_leaves_for_period
-
-		today_date = getdate(today())
-
-		for leave_type in leave_types:
-			try:
-				# Get leave allocation (same as Leave Encashment)
-				allocation = get_leave_allocation(employee, leave_type, today_date)
-				if allocation:
-					# Calculate balance same as Leave Encashment
-					balance = (
-						flt(allocation.total_leaves_allocated)
-						- flt(allocation.carry_forwarded_leaves_count)
-						# get_leaves_for_period returns -ve for leaves taken
-						+ get_leaves_for_period(
-							employee, leave_type, allocation.from_date, today_date
-						)
-					)
-					if balance > 0:
-						total_balance += flt(balance)
-			except Exception:
-				# Leave type may not have allocation for this employee
-				pass
-
-		# Calculate leave salary amount
-		if total_balance > 0 and per_day_rate > 0:
-			leave_salary_amount = flt(total_balance * per_day_rate, 2)
-
+		result = calculate_vacation_salary(employee, calculation_date)
+		if result:
+			# Return remaining days and remaining salary (liability)
+			# Not the full entitlement, only what hasn't been encashed yet
+			return result.get("remaining_days", 0), result.get("remaining_vacation_salary", 0)
 	except Exception as e:
-		frappe.log_error(f"Error calculating leave balance for {employee}: {str(e)}")
+		frappe.log_error(f"Error calculating vacation salary for {employee}: {str(e)}")
 
-	return total_balance, leave_salary_amount
-
-
-def get_leave_allocation(employee, leave_type, date):
-	"""Get active leave allocation for employee and leave type."""
-	LeaveAllocation = frappe.qb.DocType("Leave Allocation")
-	allocation = (
-		frappe.qb.from_(LeaveAllocation)
-		.select(
-			LeaveAllocation.name,
-			LeaveAllocation.from_date,
-			LeaveAllocation.to_date,
-			LeaveAllocation.total_leaves_allocated,
-			LeaveAllocation.carry_forwarded_leaves_count,
-		)
-		.where(
-			((LeaveAllocation.from_date <= date) & (date <= LeaveAllocation.to_date))
-			& (LeaveAllocation.docstatus == 1)
-			& (LeaveAllocation.leave_type == leave_type)
-			& (LeaveAllocation.employee == employee)
-		)
-	).run(as_dict=True)
-
-	return allocation[0] if allocation else None
-
-
-def get_leave_encashment_rate(employee):
-	"""Get leave encashment per day rate from salary structure assignment."""
-	per_day_rate = 0
-
-	try:
-		# First try to get from Salary Structure Assignment
-		assignment = frappe.db.get_value(
-			"Salary Structure Assignment",
-			{
-				"employee": employee,
-				"docstatus": 1,
-			},
-			fieldname=["salary_structure", "leave_encashment_amount_per_day", "base"],
-			order_by="from_date desc",
-			as_dict=True
-		)
-
-		if assignment:
-			if assignment.leave_encashment_amount_per_day:
-				per_day_rate = flt(assignment.leave_encashment_amount_per_day)
-			elif assignment.salary_structure:
-				# Try to get from Salary Structure
-				per_day_rate = flt(frappe.db.get_value(
-					"Salary Structure",
-					assignment.salary_structure,
-					"leave_encashment_amount_per_day"
-				))
-
-			# If still no rate, calculate from base salary (basic/30 days)
-			if not per_day_rate and assignment.base:
-				per_day_rate = flt(assignment.base / 30, 2)
-
-	except Exception as e:
-		frappe.log_error(f"Error getting encashment rate for {employee}: {str(e)}")
-
-	return per_day_rate
+	return 0, 0
 
 
 def get_gratuity_amount(employee, years_of_service, company):
@@ -543,22 +428,17 @@ def get_outstanding_advances(employee):
 	return flt(outstanding, 2)
 
 
-def get_summary_message(summary_data, leave_types=None):
+def get_summary_message(summary_data):
 	"""Generate HTML summary cards."""
-	leave_types_str = ", ".join(leave_types) if leave_types else "All Encashable"
-
 	return f"""
-	<div style="margin-bottom: 10px; font-size: 12px; color: #666;">
-		<strong>Leave Types:</strong> {leave_types_str}
-	</div>
 	<div style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap;">
 		<div style="background: #1976d2; color: white; padding: 15px 25px; border-radius: 8px; min-width: 140px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
 			<div style="font-size: 28px; font-weight: bold;">{summary_data['total_employees']}</div>
 			<div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">Total Employees</div>
 		</div>
-		<div style="background: #388e3c; color: white; padding: 15px 25px; border-radius: 8px; min-width: 140px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-			<div style="font-size: 22px; font-weight: bold;">{frappe.format_value(summary_data['total_leave_salary'], {"fieldtype": "Currency"})}</div>
-			<div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">Leave Salary</div>
+		<div style="background: #00897b; color: white; padding: 15px 25px; border-radius: 8px; min-width: 140px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+			<div style="font-size: 22px; font-weight: bold;">{frappe.format_value(summary_data.get('total_vacation_salary', 0), {"fieldtype": "Currency"})}</div>
+			<div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">Vacation Salary</div>
 		</div>
 		<div style="background: #7b1fa2; color: white; padding: 15px 25px; border-radius: 8px; min-width: 140px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
 			<div style="font-size: 22px; font-weight: bold;">{frappe.format_value(summary_data['total_gratuity'], {"fieldtype": "Currency"})}</div>
@@ -580,12 +460,12 @@ def get_chart_data(summary_data):
 	"""Return bar chart data for liability breakdown."""
 	return {
 		"data": {
-			"labels": ["Leave Salary", "Gratuity", "Advances"],
+			"labels": ["Vacation Salary", "Gratuity", "Advances"],
 			"datasets": [
 				{
 					"name": "Amount",
 					"values": [
-						summary_data["total_leave_salary"],
+						summary_data.get("total_vacation_salary", 0),
 						summary_data["total_gratuity"],
 						summary_data["total_advances"],
 					]
@@ -593,7 +473,7 @@ def get_chart_data(summary_data):
 			],
 		},
 		"type": "bar",
-		"colors": ["#388e3c", "#7b1fa2", "#f57c00"],
+		"colors": ["#00897b", "#7b1fa2", "#f57c00"],
 		"height": 280,
 	}
 
@@ -604,7 +484,6 @@ def get_print_html(filters=None):
 	if isinstance(filters, str):
 		filters = json.loads(filters)
 
-	leave_types = get_liability_leave_types()
 	columns, data, message, chart = execute(filters)
 
 	# Get employee details
@@ -612,7 +491,7 @@ def get_print_html(filters=None):
 	if filters.get("employee"):
 		employee = frappe.get_doc("Employee", filters.get("employee"))
 
-	html = get_liability_html(filters, data, employee, leave_types)
+	html = get_liability_html(filters, data, employee)
 	return html
 
 
@@ -636,7 +515,7 @@ def download_pdf(filters=None):
 	frappe.local.response.type = "pdf"
 
 
-def get_liability_html(filters, data, employee=None, leave_types=None):
+def get_liability_html(filters, data, employee=None):
 	"""Generate simple HTML content for PDF/Print."""
 	company = filters.get("company", "")
 	row = data[0] if data else {}
@@ -645,14 +524,13 @@ def get_liability_html(filters, data, employee=None, leave_types=None):
 	# Pre-format values
 	today_formatted = frappe.format(today(), {"fieldtype": "Date"})
 	doj_formatted = frappe.format(row.get("date_of_joining"), {"fieldtype": "Date"}) if row.get("date_of_joining") else "-"
-	leave_salary_fmt = frappe.format_value(row.get("leave_salary_amount", 0), {"fieldtype": "Currency"})
+	vacation_salary_fmt = frappe.format_value(row.get("vacation_salary_amount", 0), {"fieldtype": "Currency"})
 	gratuity_fmt = frappe.format_value(row.get("gratuity_amount", 0), {"fieldtype": "Currency"})
 	total_liability_fmt = frappe.format_value(row.get("total_liability", 0), {"fieldtype": "Currency"})
 	advances_fmt = frappe.format_value(row.get("total_advances", 0), {"fieldtype": "Currency"})
 	net_liability_fmt = frappe.format_value(net_liability, {"fieldtype": "Currency"})
-	leave_balance = flt(row.get("leave_balance", 0), 1)
+	vacation_days = flt(row.get("vacation_days_entitled", 0), 1)
 	years_of_service = flt(row.get("years_of_service", 0), 2)
-	leave_types_str = ", ".join(leave_types) if leave_types else "All Encashable"
 
 	html = f"""
 <!DOCTYPE html>
@@ -696,8 +574,8 @@ def get_liability_html(filters, data, employee=None, leave_types=None):
 			<th class="text-right">Amount</th>
 		</tr>
 		<tr>
-			<td>Leave Balance - {leave_types_str} ({leave_balance} days)</td>
-			<td class="text-right">{leave_salary_fmt}</td>
+			<td>Vacation Salary ({vacation_days} days)</td>
+			<td class="text-right">{vacation_salary_fmt}</td>
 		</tr>
 		<tr>
 			<td>Gratuity</td>
