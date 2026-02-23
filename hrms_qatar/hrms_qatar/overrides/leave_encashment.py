@@ -2,11 +2,119 @@
 # For license information, please see license.txt
 
 import frappe
-from frappe.utils import flt
+from frappe.utils import date_diff, flt, getdate
 
 from hrms.payroll.doctype.salary_structure_assignment.salary_structure_assignment import (
 	get_assigned_salary_structure,
 )
+
+
+def set_encashment_days(doc, method=None):
+	"""
+	Calculate pro-rated encashment_days based on period worked.
+
+	Calculates earned leaves from last rejoining date (or DOJ) to encashment_date.
+	"""
+	if not doc.employee or not doc.leave_type or not doc.encashment_date:
+		frappe.msgprint(f"set_encashment_days: Missing required fields - employee={doc.employee}, leave_type={doc.leave_type}, encashment_date={doc.encashment_date}", alert=True)
+		return
+
+	# Get start date: last rejoining > opening_last_rejoining_date > date_of_joining
+	start_date = get_encashment_start_date(doc.employee)
+	if not start_date:
+		frappe.msgprint(f"set_encashment_days: No start_date found for employee {doc.employee}", alert=True)
+		return
+
+	encashment_date = getdate(doc.encashment_date)
+	start_date = getdate(start_date)
+
+	# Don't calculate if start_date is after encashment_date
+	if start_date >= encashment_date:
+		frappe.msgprint(f"set_encashment_days: start_date ({start_date}) >= encashment_date ({encashment_date})", alert=True)
+		return
+
+	# Get annual allocation from Leave Policy
+	annual_allocation = get_annual_allocation(doc.employee, doc.leave_type, encashment_date)
+	if not annual_allocation:
+		frappe.msgprint(f"set_encashment_days: No annual_allocation found for {doc.leave_type}", alert=True)
+		return
+
+	# Calculate pro-rated encashment days
+	days_worked = date_diff(encashment_date, start_date)
+	encashment_days = (days_worked / 365) * flt(annual_allocation)
+
+	# Round to 1 decimal place
+	encashment_days = flt(encashment_days, 1)
+
+	# Note: We use the pro-rated calculation directly without capping at actual_encashable_days
+	# This allows encashment based on service entitlement rather than system leave balance
+	doc.encashment_days = encashment_days
+
+	# Store calculation details for display
+	doc.custom_calculation_start_date = start_date
+	doc.custom_days_worked = days_worked
+	doc.custom_annual_allocation = flt(annual_allocation, 1)
+	doc.custom_calculation_formula = (
+		f"({days_worked} / 365) × {flt(annual_allocation, 1)} = {flt((days_worked / 365) * flt(annual_allocation), 1)}"
+	)
+
+	frappe.msgprint(
+		f"Encashment Days Calculated: {encashment_days} (from {start_date} to {doc.encashment_date}, {days_worked} days worked)",
+		alert=True,
+		indicator="green"
+	)
+
+
+def get_encashment_start_date(employee):
+	"""
+	Get the start date for encashment calculation.
+
+	Priority:
+	1. Last actual_rejoining_date from Employee Rejoining
+	2. opening_last_rejoining_date from Employee
+	3. date_of_joining from Employee
+	"""
+	from hrms_qatar.hrms_qatar.doctype.employee_rejoining.employee_rejoining import (
+		get_last_rejoining_date,
+	)
+
+	# This function already checks Employee Rejoining and falls back to opening_last_rejoining_date
+	last_rejoining = get_last_rejoining_date(employee)
+	if last_rejoining:
+		return last_rejoining
+
+	# Final fallback to date_of_joining
+	return frappe.db.get_value("Employee", employee, "date_of_joining")
+
+
+def get_annual_allocation(employee, leave_type, date):
+	"""
+	Get annual allocation for the leave type from Leave Policy.
+	"""
+	# Find active Leave Policy Assignment
+	leave_policy = frappe.db.get_value(
+		"Leave Policy Assignment",
+		filters={
+			"employee": employee,
+			"docstatus": 1,
+			"effective_from": ["<=", date],
+		},
+		fieldname="leave_policy",
+		order_by="effective_from desc",
+	)
+
+	if not leave_policy:
+		return None
+
+	# Get annual allocation from Leave Policy Detail
+	return frappe.db.get_value(
+		"Leave Policy Detail",
+		filters={
+			"parent": leave_policy,
+			"leave_type": leave_type,
+		},
+		fieldname="annual_allocation",
+	)
 
 
 def set_encashment_amount(doc, method=None):
@@ -15,6 +123,9 @@ def set_encashment_amount(doc, method=None):
 
 	This hook is called during validate to calculate encashment amount
 	using either a fixed rate or a formula (e.g., base / 30).
+
+	Note: pay_via_payment_entry only controls payment method (GL entries vs Additional Salary),
+	not the encashment amount calculation.
 	"""
 	if not hasattr(doc, "_salary_structure") or not doc._salary_structure:
 		doc._salary_structure = get_assigned_salary_structure(doc.employee, doc.encashment_date)
@@ -58,6 +169,9 @@ def set_encashment_amount(doc, method=None):
 	per_day_encashment = flt(per_day_encashment) or 0
 	doc.custom_encashment_rate_per_day = per_day_encashment
 	doc.encashment_amount = doc.encashment_days * per_day_encashment if per_day_encashment > 0 else 0
+
+	# Update status since we modified encashment_amount after standard set_status() ran
+	doc.set_status()
 
 
 def evaluate_encashment_formula(employee, salary_structure, encashment_date, formula):

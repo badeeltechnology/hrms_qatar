@@ -145,7 +145,10 @@ doctype_js = {
 
 doc_events = {
 	"Leave Encashment": {
-		"validate": "hrms_qatar.hrms_qatar.overrides.leave_encashment.set_encashment_amount"
+		"validate": [
+			"hrms_qatar.hrms_qatar.overrides.leave_encashment.set_encashment_days",
+			"hrms_qatar.hrms_qatar.overrides.leave_encashment.set_encashment_amount",
+		]
 	}
 }
 
