@@ -41,7 +41,7 @@ def set_encashment_days(doc, method=None):
 
 	# Calculate pro-rated encashment days
 	days_worked = date_diff(encashment_date, start_date)
-	encashment_days = (days_worked / 365) * flt(annual_allocation)
+	encashment_days = (days_worked / 360) * flt(annual_allocation)
 
 	# Round to 1 decimal place
 	encashment_days = flt(encashment_days, 1)
@@ -55,7 +55,7 @@ def set_encashment_days(doc, method=None):
 	doc.custom_days_worked = days_worked
 	doc.custom_annual_allocation = flt(annual_allocation, 1)
 	doc.custom_calculation_formula = (
-		f"({days_worked} / 365) × {flt(annual_allocation, 1)} = {flt((days_worked / 365) * flt(annual_allocation), 1)}"
+		f"({days_worked} / 360) × {flt(annual_allocation, 1)} = {flt((days_worked / 360) * flt(annual_allocation), 1)}"
 	)
 
 	frappe.msgprint(
