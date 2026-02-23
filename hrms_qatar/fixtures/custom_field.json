@@ -196,7 +196,7 @@
   "read_only": 1
  },
  {
-  "description": "Formula: (days_worked / 360) x annual_allocation",
+  "description": "Formula: (days_worked / 365) x annual_allocation",
   "docstatus": 0,
   "doctype": "Custom Field",
   "dt": "Leave Encashment",
