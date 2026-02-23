@@ -174,6 +174,15 @@ def set_encashment_amount(doc, method=None):
 	doc.set_status()
 
 
+def on_submit_set_status(doc, method=None):
+	"""
+	Set correct status after submit.
+
+	When pay_via_payment_entry is enabled, status should be 'Unpaid' until payment is made.
+	"""
+	doc.set_status(update=True)
+
+
 def evaluate_encashment_formula(employee, salary_structure, encashment_date, formula):
 	"""
 	Evaluate the leave encashment formula with available variables.

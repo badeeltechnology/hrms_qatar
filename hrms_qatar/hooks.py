@@ -148,7 +148,8 @@ doc_events = {
 		"validate": [
 			"hrms_qatar.hrms_qatar.overrides.leave_encashment.set_encashment_days",
 			"hrms_qatar.hrms_qatar.overrides.leave_encashment.set_encashment_amount",
-		]
+		],
+		"on_submit": "hrms_qatar.hrms_qatar.overrides.leave_encashment.on_submit_set_status",
 	}
 }
 
