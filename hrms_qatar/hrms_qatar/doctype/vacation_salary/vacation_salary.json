@@ -1,0 +1,387 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "naming_series:",
+ "creation": "2026-02-23 22:44:44.975758",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "employee",
+  "employee_name",
+  "department",
+  "company",
+  "column_break_employee",
+  "vacation_request",
+  "posting_date",
+  "calculation_date",
+  "section_service_calculation",
+  "calculation_start_date",
+  "days_worked",
+  "days_in_year_used",
+  "years_of_service",
+  "total_service_years",
+  "column_break_service",
+  "matched_rule",
+  "annual_entitlement",
+  "vacation_days_entitled",
+  "calculation_formula",
+  "section_amount",
+  "per_day_rate",
+  "vacation_salary_amount",
+  "section_accounting",
+  "pay_via_payment_entry",
+  "expense_account",
+  "payable_account",
+  "column_break_accounting",
+  "currency",
+  "paid_amount",
+  "section_accounting_dimensions",
+  "cost_center",
+  "section_payroll",
+  "payroll_date",
+  "additional_salary",
+  "section_more_info",
+  "amended_from",
+  "status"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "HR-VSAL-.YYYY.-",
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fetch_from": "employee.employee_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.department",
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Department",
+   "options": "Department",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_employee",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "vacation_request",
+   "fieldtype": "Link",
+   "label": "Vacation Request",
+   "options": "Vacation Request"
+  },
+  {
+   "default": "Today",
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Posting Date",
+   "reqd": 1
+  },
+  {
+   "description": "Date for entitlement calculation (travel date)",
+   "fieldname": "calculation_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Calculation Date",
+   "reqd": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_service_calculation",
+   "fieldtype": "Section Break",
+   "label": "Service Calculation"
+  },
+  {
+   "description": "Last rejoining date or date of joining",
+   "fieldname": "calculation_start_date",
+   "fieldtype": "Date",
+   "label": "Calculation Start Date",
+   "read_only": 1
+  },
+  {
+   "description": "Days from start date to calculation date",
+   "fieldname": "days_worked",
+   "fieldtype": "Int",
+   "label": "Days Worked",
+   "read_only": 1
+  },
+  {
+   "description": "Days in year used for calculation (from settings)",
+   "fieldname": "days_in_year_used",
+   "fieldtype": "Int",
+   "label": "Days in Year",
+   "read_only": 1
+  },
+  {
+   "description": "days_worked / days_in_year (from rejoining date)",
+   "fieldname": "years_of_service",
+   "fieldtype": "Float",
+   "label": "Years of Service (Current Period)",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "description": "Total years from date of joining (used for rule matching)",
+   "fieldname": "total_service_years",
+   "fieldtype": "Float",
+   "label": "Total Service Years",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_service",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Matched rule name from settings",
+   "fieldname": "matched_rule",
+   "fieldtype": "Data",
+   "label": "Matched Rule",
+   "read_only": 1
+  },
+  {
+   "description": "Days per year from matched rule",
+   "fieldname": "annual_entitlement",
+   "fieldtype": "Int",
+   "label": "Annual Entitlement",
+   "read_only": 1
+  },
+  {
+   "description": "Pro-rated vacation days",
+   "fieldname": "vacation_days_entitled",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Vacation Days Entitled",
+   "precision": "1",
+   "read_only": 1
+  },
+  {
+   "description": "Calculation formula used",
+   "fieldname": "calculation_formula",
+   "fieldtype": "Small Text",
+   "label": "Calculation Formula",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_amount",
+   "fieldtype": "Section Break",
+   "label": "Amount"
+  },
+  {
+   "description": "Per-day rate from Salary Structure (can be overridden)",
+   "fieldname": "per_day_rate",
+   "fieldtype": "Currency",
+   "label": "Per Day Rate",
+   "options": "currency"
+  },
+  {
+   "description": "vacation_days_entitled × per_day_rate",
+   "fieldname": "vacation_salary_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Vacation Salary Amount",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_accounting",
+   "fieldtype": "Section Break",
+   "label": "Accounting"
+  },
+  {
+   "default": "0",
+   "description": "Process via Payment Entry instead of Payroll",
+   "fieldname": "pay_via_payment_entry",
+   "fieldtype": "Check",
+   "label": "Pay Via Payment Entry"
+  },
+  {
+   "depends_on": "pay_via_payment_entry",
+   "fieldname": "expense_account",
+   "fieldtype": "Link",
+   "label": "Expense Account",
+   "mandatory_depends_on": "pay_via_payment_entry",
+   "options": "Account"
+  },
+  {
+   "depends_on": "pay_via_payment_entry",
+   "fieldname": "payable_account",
+   "fieldtype": "Link",
+   "label": "Payable Account",
+   "mandatory_depends_on": "pay_via_payment_entry",
+   "options": "Account"
+  },
+  {
+   "fieldname": "column_break_accounting",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:(doc.docstatus==1 || doc.employee)",
+   "fetch_from": "company.default_currency",
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "print_hide": 1,
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "depends_on": "pay_via_payment_entry",
+   "description": "Amount paid via Payment Entry",
+   "fieldname": "paid_amount",
+   "fieldtype": "Currency",
+   "label": "Paid Amount",
+   "options": "currency",
+   "read_only": 1
+  },
+  {
+   "depends_on": "pay_via_payment_entry",
+   "fieldname": "section_accounting_dimensions",
+   "fieldtype": "Section Break",
+   "label": "Accounting Dimensions"
+  },
+  {
+   "fieldname": "cost_center",
+   "fieldtype": "Link",
+   "label": "Cost Center",
+   "mandatory_depends_on": "pay_via_payment_entry",
+   "options": "Cost Center"
+  },
+  {
+   "depends_on": "eval:doc.pay_via_payment_entry==0",
+   "fieldname": "section_payroll",
+   "fieldtype": "Section Break",
+   "label": "Payroll"
+  },
+  {
+   "description": "Date for Additional Salary",
+   "fieldname": "payroll_date",
+   "fieldtype": "Date",
+   "label": "Payroll Date"
+  },
+  {
+   "fieldname": "additional_salary",
+   "fieldtype": "Link",
+   "label": "Additional Salary",
+   "no_copy": 1,
+   "options": "Additional Salary",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_more_info",
+   "fieldtype": "Section Break",
+   "label": "More Info"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Vacation Salary",
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Draft\nUnpaid\nPaid\nCancelled",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-02-23 22:44:44.975758",
+ "modified_by": "Administrator",
+ "module": "Hrms Qatar",
+ "name": "Vacation Salary",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR User",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "search_fields": "employee,employee_name",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [
+  {
+   "color": "Red",
+   "title": "Draft"
+  },
+  {
+   "color": "Orange",
+   "title": "Unpaid"
+  },
+  {
+   "color": "Green",
+   "title": "Paid"
+  },
+  {
+   "color": "Red",
+   "title": "Cancelled"
+  }
+ ],
+ "title_field": "employee_name",
+ "track_changes": 1
+}

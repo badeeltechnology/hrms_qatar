@@ -150,7 +150,11 @@ doc_events = {
 			"hrms_qatar.hrms_qatar.overrides.leave_encashment.set_encashment_amount",
 		],
 		"on_submit": "hrms_qatar.hrms_qatar.overrides.leave_encashment.on_submit_set_status",
-	}
+	},
+	"Salary Slip": {
+		"on_submit": "hrms_qatar.hrms_qatar.overrides.salary_slip.update_vacation_salary_status",
+		"on_cancel": "hrms_qatar.hrms_qatar.overrides.salary_slip.update_vacation_salary_status",
+	},
 }
 
 # Scheduled Tasks

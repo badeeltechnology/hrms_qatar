@@ -5,6 +5,11 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "vacation_salary_section",
+  "vacation_salary_component",
+  "days_in_year",
+  "column_break_vacation",
+  "vacation_salary_rules",
   "employee_liability_section",
   "liability_leave_types",
   "document_expiry_section",
@@ -13,6 +18,37 @@
   "document_validity_report_items"
  ],
  "fields": [
+  {
+   "fieldname": "vacation_salary_section",
+   "fieldtype": "Section Break",
+   "label": "Vacation Salary"
+  },
+  {
+   "description": "Salary Component to use for Vacation Salary in Additional Salary",
+   "fieldname": "vacation_salary_component",
+   "fieldtype": "Link",
+   "label": "Vacation Salary Component",
+   "options": "Salary Component"
+  },
+  {
+   "default": "365",
+   "description": "Days used for year calculation: 365 (standard), 360 (12×30), 335 (11 months)",
+   "fieldname": "days_in_year",
+   "fieldtype": "Select",
+   "label": "Days in Year",
+   "options": "365\n360\n335"
+  },
+  {
+   "fieldname": "column_break_vacation",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Rules to determine vacation days based on service years and department",
+   "fieldname": "vacation_salary_rules",
+   "fieldtype": "Table",
+   "label": "Vacation Salary Rules",
+   "options": "Vacation Salary Rule"
+  },
   {
    "fieldname": "employee_liability_section",
    "fieldtype": "Section Break",
