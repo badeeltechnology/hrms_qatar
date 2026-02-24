@@ -110,6 +110,7 @@ def get_data(filters):
 			"company",
 			"date_of_joining",
 			"relieving_date",
+			"custom_gratuity_start_date",
 		],
 		order_by="employee_name",
 	)
@@ -127,7 +128,7 @@ def get_data(filters):
 	as_of_date = getdate(filters.get("as_of_date")) if filters.get("as_of_date") else getdate(today())
 
 	for emp in employees:
-		# Calculate years of service as of the specified date
+		# Calculate years of service as of the specified date (for display)
 		years_of_service = 0
 		if emp.date_of_joining:
 			end_date = emp.relieving_date or as_of_date
@@ -138,8 +139,17 @@ def get_data(filters):
 		# This returns remaining vacation salary (after encashments)
 		vacation_days, vacation_salary_amount = get_vacation_salary_for_report(emp.employee, as_of_date)
 
-		# Get gratuity amount
-		gratuity_amount = get_gratuity_amount(emp.employee, years_of_service, emp.company)
+		# Calculate gratuity years from custom_gratuity_start_date if set, otherwise DOJ
+		gratuity_start_date = emp.custom_gratuity_start_date or emp.date_of_joining
+		gratuity_years = 0
+		if gratuity_start_date:
+			end_date = emp.relieving_date or as_of_date
+			if getdate(gratuity_start_date) < getdate(end_date):
+				gratuity_days = date_diff(end_date, gratuity_start_date)
+				gratuity_years = flt(gratuity_days / 365, 2)
+
+		# Get gratuity amount based on gratuity years (not total service years)
+		gratuity_amount = get_gratuity_amount(emp.employee, gratuity_years, emp.company)
 
 		# Get outstanding advances
 		total_advances = get_outstanding_advances(emp.employee)
