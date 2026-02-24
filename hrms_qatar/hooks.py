@@ -52,9 +52,7 @@ fixtures = [
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-doctype_js = {
-	"Leave Encashment": "public/js/leave_encashment.js"
-}
+# doctype_js = {"doctype" : "public/js/doctype.js"}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -144,13 +142,6 @@ doctype_js = {
 # Hook on document methods and events
 
 doc_events = {
-	"Leave Encashment": {
-		"validate": [
-			"hrms_qatar.hrms_qatar.overrides.leave_encashment.set_encashment_days",
-			"hrms_qatar.hrms_qatar.overrides.leave_encashment.set_encashment_amount",
-		],
-		"on_submit": "hrms_qatar.hrms_qatar.overrides.leave_encashment.on_submit_set_status",
-	},
 	"Salary Slip": {
 		"on_submit": "hrms_qatar.hrms_qatar.overrides.salary_slip.update_vacation_salary_status",
 		"on_cancel": "hrms_qatar.hrms_qatar.overrides.salary_slip.update_vacation_salary_status",

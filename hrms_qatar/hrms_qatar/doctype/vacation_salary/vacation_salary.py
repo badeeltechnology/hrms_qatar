@@ -16,9 +16,15 @@ class VacationSalary(AccountsController):
 		set_employee_name(self)
 		validate_active_employee(self.employee)
 		self.calculation_date = self.calculation_date or getdate()
+		self.validate_payroll_date()
 		self.calculate_vacation_salary()
 		self.warn_duplicate_vacation_salary()
 		self.set_status()
+
+	def validate_payroll_date(self):
+		"""Validate payroll_date is set when paying via Additional Salary."""
+		if not cint(self.pay_via_payment_entry) and not self.payroll_date:
+			frappe.throw(_("Payroll Date is mandatory when paying via Additional Salary"))
 
 	def warn_duplicate_vacation_salary(self):
 		"""Show warning about existing vacation salary records for the same period."""
@@ -322,7 +328,7 @@ class VacationSalary(AccountsController):
 			structure_doc.get("custom_leave_encashment_based_on_formula")
 			and structure_doc.get("custom_leave_encashment_formula")
 		):
-			from hrms_qatar.hrms_qatar.overrides.leave_encashment import evaluate_encashment_formula
+			from hrms_qatar.hrms_qatar.utils.vacation_salary import evaluate_encashment_formula
 			rate = evaluate_encashment_formula(
 				self.employee,
 				salary_structure,
@@ -415,7 +421,7 @@ class VacationSalary(AccountsController):
 		additional_salary.employee = self.employee
 		additional_salary.currency = self.currency
 		additional_salary.salary_component = settings.vacation_salary_component
-		additional_salary.payroll_date = self.payroll_date or self.calculation_date
+		additional_salary.payroll_date = self.payroll_date
 		additional_salary.amount = self.vacation_salary_amount
 		additional_salary.overwrite_salary_structure_amount = 0
 		additional_salary.ref_doctype = self.doctype
