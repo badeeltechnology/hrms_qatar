@@ -250,13 +250,14 @@ def get_per_day_rate(employee, calculation_date=None):
 	return flt(rate)
 
 
-def get_days_already_encashed(employee, calculation_start_date):
+def get_days_already_encashed(employee, calculation_start_date, as_of_date=None):
 	"""
 	Get total days already encashed for an employee from submitted Vacation Salary records.
 
 	Args:
 		employee: Employee ID
 		calculation_start_date: Start date of service period
+		as_of_date: Optional date filter - only count encashments with calculation_date <= as_of_date
 
 	Returns:
 		Total days already encashed
@@ -264,17 +265,31 @@ def get_days_already_encashed(employee, calculation_start_date):
 	if not employee or not calculation_start_date:
 		return 0
 
-	result = frappe.db.sql(
-		"""
-		SELECT COALESCE(SUM(days_to_encash), 0) as total_encashed
-		FROM `tabVacation Salary`
-		WHERE employee = %s
-			AND calculation_start_date = %s
-			AND docstatus = 1
-		""",
-		(employee, calculation_start_date),
-		as_dict=True
-	)
+	if as_of_date:
+		result = frappe.db.sql(
+			"""
+			SELECT COALESCE(SUM(days_to_encash), 0) as total_encashed
+			FROM `tabVacation Salary`
+			WHERE employee = %s
+				AND calculation_start_date = %s
+				AND calculation_date <= %s
+				AND docstatus = 1
+			""",
+			(employee, calculation_start_date, as_of_date),
+			as_dict=True
+		)
+	else:
+		result = frappe.db.sql(
+			"""
+			SELECT COALESCE(SUM(days_to_encash), 0) as total_encashed
+			FROM `tabVacation Salary`
+			WHERE employee = %s
+				AND calculation_start_date = %s
+				AND docstatus = 1
+			""",
+			(employee, calculation_start_date),
+			as_dict=True
+		)
 
 	return flt(result[0].total_encashed if result else 0, 1)
 
@@ -306,9 +321,10 @@ def calculate_vacation_salary(employee, calculation_date=None, precision=2):
 	)
 
 	# Get days already encashed from submitted Vacation Salary records
+	# Only count encashments with calculation_date <= the report's calculation_date
 	service_details = entitlement["service_details"]
 	calculation_start_date = service_details.get("calculation_start_date") if service_details else None
-	days_already_encashed = get_days_already_encashed(employee, calculation_start_date)
+	days_already_encashed = get_days_already_encashed(employee, calculation_start_date, calculation_date)
 
 	remaining_days = flt(vacation_days_entitled - days_already_encashed, 1)
 	remaining_vacation_salary = flt(flt(remaining_days) * flt(per_day_rate), precision)
