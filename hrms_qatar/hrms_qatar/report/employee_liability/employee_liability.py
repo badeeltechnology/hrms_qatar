@@ -233,7 +233,7 @@ def get_gratuity_amount(employee, total_service_years, gratuity_years, company):
 
 	Args:
 		employee: Employee ID
-		total_service_years: Years from DOJ - used for rule/slab matching
+		total_service_years: Years from DOJ - used for rule/slab matching and eligibility
 		gratuity_years: Years from gratuity start date - used for actual calculation
 		company: Company name
 
@@ -243,10 +243,6 @@ def get_gratuity_amount(employee, total_service_years, gratuity_years, company):
 	- More than 5 years: 4 weeks basic salary per year (for years after 5)
 	"""
 	gratuity_amount = 0
-
-	# Use gratuity_years for eligibility check (must have at least 1 year since last settlement)
-	if gratuity_years < 1:
-		return 0
 
 	try:
 		# First check if there's an existing Gratuity document for this employee
@@ -262,14 +258,27 @@ def get_gratuity_amount(employee, total_service_years, gratuity_years, company):
 		if existing_gratuity:
 			return flt(existing_gratuity)
 
+		# Check if there's a Gratuity Rule configured
+		gratuity_rule = frappe.db.get_value("Gratuity Rule", {}, "name")
+
+		# Get minimum years for gratuity eligibility
+		minimum_years = 1  # Default
+		if gratuity_rule:
+			minimum_years = flt(frappe.db.get_value("Gratuity Rule", gratuity_rule, "minimum_year_for_gratuity")) or 1
+
+		# Check eligibility based on total_service_years (from DOJ)
+		if total_service_years < minimum_years:
+			return 0
+
+		# Also need at least some time since last settlement
+		if gratuity_years <= 0:
+			return 0
+
 		# Get basic salary for calculation
 		basic_salary = get_basic_salary(employee)
 
 		if not basic_salary:
 			return 0
-
-		# Check if there's a Gratuity Rule configured
-		gratuity_rule = frappe.db.get_value("Gratuity Rule", {}, "name")
 
 		if gratuity_rule:
 			# Use the configured gratuity rule
