@@ -128,18 +128,20 @@ def get_data(filters):
 	as_of_date = getdate(filters.get("as_of_date")) if filters.get("as_of_date") else getdate(today())
 
 	for emp in employees:
-		# Calculate years of service as of the specified date (for display)
-		years_of_service = 0
+		# Calculate total years of service from DOJ (for display and rule matching)
+		total_service_years = 0
 		if emp.date_of_joining:
 			end_date = emp.relieving_date or as_of_date
 			days_worked = date_diff(end_date, emp.date_of_joining)
-			years_of_service = flt(days_worked / 365, 2)
+			total_service_years = flt(days_worked / 365, 2)
 
 		# Get vacation salary using utility function with as_of_date
 		# This returns remaining vacation salary (after encashments)
 		vacation_days, vacation_salary_amount = get_vacation_salary_for_report(emp.employee, as_of_date)
 
 		# Calculate gratuity years from custom_gratuity_start_date if set, otherwise DOJ
+		# - total_service_years (from DOJ): Used for rule/slab matching
+		# - gratuity_years (from gratuity start date): Used for actual calculation
 		gratuity_start_date = emp.custom_gratuity_start_date or emp.date_of_joining
 		gratuity_years = 0
 		if gratuity_start_date:
@@ -148,8 +150,11 @@ def get_data(filters):
 				gratuity_days = date_diff(end_date, gratuity_start_date)
 				gratuity_years = flt(gratuity_days / 365, 2)
 
-		# Get gratuity amount based on gratuity years (not total service years)
-		gratuity_amount = get_gratuity_amount(emp.employee, gratuity_years, emp.company)
+		# Get gratuity amount:
+		# - total_service_years for rule matching (which slab)
+		# - gratuity_years for calculation (how many years to multiply)
+		gratuity_amount = get_gratuity_amount(emp.employee, total_service_years, gratuity_years, emp.company)
+		years_of_service = total_service_years
 
 		# Get outstanding advances
 		total_advances = get_outstanding_advances(emp.employee)
@@ -222,9 +227,15 @@ def get_vacation_salary_for_report(employee, calculation_date=None):
 	return 0, 0
 
 
-def get_gratuity_amount(employee, years_of_service, company):
+def get_gratuity_amount(employee, total_service_years, gratuity_years, company):
 	"""
 	Calculate gratuity amount based on Qatar Labor Law or configured rules.
+
+	Args:
+		employee: Employee ID
+		total_service_years: Years from DOJ - used for rule/slab matching
+		gratuity_years: Years from gratuity start date - used for actual calculation
+		company: Company name
 
 	Qatar Labor Law (simplified):
 	- Less than 1 year: No gratuity
@@ -233,7 +244,8 @@ def get_gratuity_amount(employee, years_of_service, company):
 	"""
 	gratuity_amount = 0
 
-	if years_of_service < 1:
+	# Use gratuity_years for eligibility check (must have at least 1 year since last settlement)
+	if gratuity_years < 1:
 		return 0
 
 	try:
@@ -262,21 +274,20 @@ def get_gratuity_amount(employee, years_of_service, company):
 		if gratuity_rule:
 			# Use the configured gratuity rule
 			gratuity_amount = calculate_gratuity_from_rule(
-				employee, years_of_service, gratuity_rule
+				employee, total_service_years, gratuity_years, gratuity_rule
 			)
 		else:
 			# Use Qatar Labor Law default calculation
+			# - total_service_years: determines which rate/slab applies
+			# - gratuity_years: actual years to calculate for
 			weekly_salary = basic_salary / 4  # Approximate weekly from monthly
 
-			if years_of_service <= 5:
-				# 3 weeks per year for first 5 years
-				gratuity_amount = weekly_salary * 3 * years_of_service
+			if total_service_years <= 5:
+				# Employee is in 0-5 years slab: 3 weeks per year
+				gratuity_amount = weekly_salary * 3 * gratuity_years
 			else:
-				# 3 weeks per year for first 5 years + 4 weeks per year after
-				first_5_years = weekly_salary * 3 * 5
-				remaining_years = years_of_service - 5
-				after_5_years = weekly_salary * 4 * remaining_years
-				gratuity_amount = first_5_years + after_5_years
+				# Employee is in 5+ years slab: 4 weeks per year (higher rate for all years)
+				gratuity_amount = weekly_salary * 4 * gratuity_years
 
 	except Exception as e:
 		frappe.log_error(f"Error calculating gratuity for {employee}: {str(e)}")
@@ -284,8 +295,16 @@ def get_gratuity_amount(employee, years_of_service, company):
 	return flt(gratuity_amount, 2)
 
 
-def calculate_gratuity_from_rule(employee, years_of_service, gratuity_rule):
-	"""Calculate gratuity using configured gratuity rule."""
+def calculate_gratuity_from_rule(employee, total_service_years, gratuity_years, gratuity_rule):
+	"""
+	Calculate gratuity using configured gratuity rule.
+
+	Args:
+		employee: Employee ID
+		total_service_years: Years from DOJ - used for slab matching
+		gratuity_years: Years from gratuity start date - used for calculation
+		gratuity_rule: Gratuity Rule document name
+	"""
 	try:
 		rule = frappe.get_doc("Gratuity Rule", gratuity_rule)
 
@@ -341,26 +360,31 @@ def calculate_gratuity_from_rule(employee, years_of_service, gratuity_rule):
 			return 0
 
 		# Apply gratuity slabs
+		# Use total_service_years for slab matching, gratuity_years for calculation
 		gratuity_amount = 0
 		slabs = rule.gratuity_rule_slabs or []
 
 		if rule.calculate_gratuity_amount_based_on == "Current Slab":
-			# Find applicable slab and apply
+			# Find applicable slab based on total_service_years and apply to gratuity_years
 			for slab in slabs:
 				from_year = flt(slab.from_year)
 				to_year = flt(slab.to_year)
-				if from_year <= years_of_service <= to_year:
-					gratuity_amount = total_component_amount * years_of_service * flt(slab.fraction_of_applicable_earnings)
+				if from_year <= total_service_years <= to_year:
+					# Use gratuity_years for calculation, but rate from matched slab
+					gratuity_amount = total_component_amount * gratuity_years * flt(slab.fraction_of_applicable_earnings)
 					break
 		else:
-			# Sum of all previous slabs
+			# Sum of all previous slabs - use total_service_years for slab matching
+			# but calculate proportionally for gratuity_years
 			for slab in slabs:
 				from_year = flt(slab.from_year)
 				to_year = flt(slab.to_year)
-				if years_of_service >= from_year:
-					years_in_slab = min(years_of_service, to_year) - from_year
+				if total_service_years >= from_year:
+					years_in_slab = min(total_service_years, to_year) - from_year
 					if years_in_slab > 0:
-						gratuity_amount += total_component_amount * years_in_slab * flt(slab.fraction_of_applicable_earnings)
+						# Scale the years_in_slab proportionally to gratuity_years
+						proportion = gratuity_years / total_service_years if total_service_years > 0 else 0
+						gratuity_amount += total_component_amount * (years_in_slab * proportion) * flt(slab.fraction_of_applicable_earnings)
 
 		return gratuity_amount
 
