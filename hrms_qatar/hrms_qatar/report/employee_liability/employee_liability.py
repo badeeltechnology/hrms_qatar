@@ -142,6 +142,7 @@ def get_data(filters):
 		# Calculate gratuity years from custom_gratuity_start_date if set, otherwise DOJ
 		# - total_service_years (from DOJ): Used for rule/slab matching
 		# - gratuity_years (from gratuity start date): Used for actual calculation
+		has_settlement_date = bool(emp.custom_gratuity_start_date)
 		gratuity_start_date = emp.custom_gratuity_start_date or emp.date_of_joining
 		gratuity_years = 0
 		if gratuity_start_date:
@@ -153,7 +154,8 @@ def get_data(filters):
 		# Get gratuity amount:
 		# - total_service_years for rule matching (which slab)
 		# - gratuity_years for calculation (how many years to multiply)
-		gratuity_amount = get_gratuity_amount(emp.employee, total_service_years, gratuity_years, emp.company)
+		# - has_settlement_date: if True, skip minimum years check (already qualified)
+		gratuity_amount = get_gratuity_amount(emp.employee, total_service_years, gratuity_years, emp.company, has_settlement_date)
 		years_of_service = total_service_years
 
 		# Get outstanding advances
@@ -227,7 +229,7 @@ def get_vacation_salary_for_report(employee, calculation_date=None):
 	return 0, 0
 
 
-def get_gratuity_amount(employee, total_service_years, gratuity_years, company):
+def get_gratuity_amount(employee, total_service_years, gratuity_years, company, skip_minimum_check=False):
 	"""
 	Calculate gratuity amount based on Qatar Labor Law or configured rules.
 
@@ -236,6 +238,7 @@ def get_gratuity_amount(employee, total_service_years, gratuity_years, company):
 		total_service_years: Years from DOJ - used for rule/slab matching and eligibility
 		gratuity_years: Years from gratuity start date - used for actual calculation
 		company: Company name
+		skip_minimum_check: If True, skip minimum years eligibility check (for employees with prior settlement)
 
 	Qatar Labor Law (simplified):
 	- Less than 1 year: No gratuity
@@ -261,16 +264,16 @@ def get_gratuity_amount(employee, total_service_years, gratuity_years, company):
 		# Check if there's a Gratuity Rule configured
 		gratuity_rule = frappe.db.get_value("Gratuity Rule", {}, "name")
 
-		# Get minimum years for gratuity eligibility
-		minimum_years = 1  # Default
-		if gratuity_rule:
-			minimum_years = flt(frappe.db.get_value("Gratuity Rule", gratuity_rule, "minimum_year_for_gratuity")) or 1
+		# Check eligibility based on minimum_year_for_gratuity (only if no prior settlement)
+		if not skip_minimum_check:
+			minimum_years = 1  # Default
+			if gratuity_rule:
+				minimum_years = flt(frappe.db.get_value("Gratuity Rule", gratuity_rule, "minimum_year_for_gratuity")) or 1
 
-		# Check eligibility based on total_service_years (from DOJ)
-		if total_service_years < minimum_years:
-			return 0
+			if total_service_years < minimum_years:
+				return 0
 
-		# Also need at least some time since last settlement
+		# Need at least some time to calculate
 		if gratuity_years <= 0:
 			return 0
 
