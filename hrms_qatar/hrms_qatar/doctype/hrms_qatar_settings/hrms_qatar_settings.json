@@ -10,6 +10,8 @@
   "days_in_year",
   "column_break_vacation",
   "vacation_salary_rules",
+  "leave_deduction_section",
+  "leave_deduction_leave_types",
   "document_expiry_section",
   "document_expiry_checks",
   "document_validity_report_section",
@@ -46,6 +48,18 @@
    "fieldtype": "Table",
    "label": "Vacation Salary Rules",
    "options": "Vacation Salary Rule"
+  },
+  {
+   "fieldname": "leave_deduction_section",
+   "fieldtype": "Section Break",
+   "label": "Leave Deduction"
+  },
+  {
+   "description": "Leave types that should trigger automatic leave deduction calculation in Salary Slip. Days with these leave types will be counted and stored in 'Annual Leave Days' field.",
+   "fieldname": "leave_deduction_leave_types",
+   "fieldtype": "Table",
+   "label": "Leave Types for Deduction",
+   "options": "Leave Deduction Leave Type"
   },
   {
    "fieldname": "document_expiry_section",

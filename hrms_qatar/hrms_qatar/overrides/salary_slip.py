@@ -4,6 +4,34 @@
 import frappe
 
 
+def calculate_annual_leave_days(doc, method=None):
+	"""
+	Calculate the number of annual leave days for the salary slip period.
+	This counts attendance records with status "On Leave" for configured leave types.
+	Called via doc_events hook on Salary Slip validate.
+	"""
+	settings = frappe.get_cached_doc("HRMS Qatar Settings")
+	leave_types = [row.leave_type for row in settings.leave_deduction_leave_types]
+
+	if not leave_types:
+		doc.custom_annual_leave_days = 0
+		return
+
+	# Count attendance records with "On Leave" status for configured leave types
+	leave_days = frappe.db.count(
+		"Attendance",
+		filters={
+			"employee": doc.employee,
+			"attendance_date": ["between", [doc.start_date, doc.end_date]],
+			"status": "On Leave",
+			"leave_type": ["in", leave_types],
+			"docstatus": 1,
+		},
+	)
+
+	doc.custom_annual_leave_days = leave_days or 0
+
+
 def update_vacation_salary_status(doc, method=None):
 	"""
 	Update Vacation Salary status when Salary Slip is submitted/cancelled.

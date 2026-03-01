@@ -143,6 +143,7 @@ fixtures = [
 
 doc_events = {
 	"Salary Slip": {
+		"validate": "hrms_qatar.hrms_qatar.overrides.salary_slip.calculate_annual_leave_days",
 		"on_submit": "hrms_qatar.hrms_qatar.overrides.salary_slip.update_vacation_salary_status",
 		"on_cancel": "hrms_qatar.hrms_qatar.overrides.salary_slip.update_vacation_salary_status",
 	},
