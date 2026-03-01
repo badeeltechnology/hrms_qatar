@@ -6,7 +6,7 @@ from frappe import _
 from frappe.utils import flt
 
 import erpnext
-from erpnext.accounts.dimensions import get_accounting_dimensions
+from erpnext.accounts.doctype.accounting_dimension.accounting_dimension import get_accounting_dimensions
 
 
 class PayrollEntryQatarMixin:
