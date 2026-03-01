@@ -303,5 +303,43 @@
   "name": "Salary Slip-custom_annual_leave_days",
   "non_negative": 1,
   "read_only": 1
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Custom Field",
+  "dt": "Salary Component Account",
+  "fieldname": "custom_department",
+  "fieldtype": "Link",
+  "insert_after": "company",
+  "label": "Department",
+  "options": "Department",
+  "module": "Hrms Qatar",
+  "name": "Salary Component Account-custom_department",
+  "description": "If set, this account will be used for employees in this department"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Custom Field",
+  "dt": "Salary Component Account",
+  "fieldname": "custom_designation",
+  "fieldtype": "Link",
+  "insert_after": "custom_department",
+  "label": "Designation",
+  "options": "Designation",
+  "module": "Hrms Qatar",
+  "name": "Salary Component Account-custom_designation",
+  "description": "If set, this account will be used for employees with this designation"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Custom Field",
+  "dt": "Salary Component Account",
+  "fieldname": "custom_is_accrual_reversal",
+  "fieldtype": "Check",
+  "insert_after": "account",
+  "label": "Is Accrual Reversal",
+  "module": "Hrms Qatar",
+  "name": "Salary Component Account-custom_is_accrual_reversal",
+  "description": "If checked, this account entry will be processed employee-wise with party tagging (for reversing accrued liabilities like Leave Salary)"
  }
 ]

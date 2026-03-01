@@ -179,9 +179,9 @@ doc_events = {
 # ------------------------------
 #
 # Specify custom mixins to extend the standard doctype controller.
-# extend_doctype_class = {
-# 	"Task": "hrms_qatar.custom.task.CustomTaskMixin"
-# }
+extend_doctype_class = {
+	"Payroll Entry": "hrms_qatar.hrms_qatar.overrides.payroll_entry.PayrollEntryQatarMixin"
+}
 
 # Overriding Methods
 # ------------------------------
