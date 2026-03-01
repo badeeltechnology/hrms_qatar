@@ -173,22 +173,24 @@ class PayrollEntryQatarMixin:
 		"""
 		Get salary component account based on department/designation conditions.
 		Falls back through hierarchy: dept+desig → dept → desig → company only
+		Within each level, uses priority (lower = higher priority).
 
 		Also returns whether this is an accrual reversal account.
 		"""
 		filters = {"parent": salary_component, "company": self.company}
 
-		# Try to find the most specific match
+		# Try to find the most specific match, ordered by priority
 		account = None
 		is_accrual_reversal = False
 
 		if department and designation:
-			# Try department + designation
+			# Try department + designation (most specific)
 			result = frappe.db.get_value(
 				"Salary Component Account",
 				{**filters, "custom_department": department, "custom_designation": designation},
-				["account", "custom_is_accrual_reversal"],
+				["account", "custom_is_accrual_reversal", "custom_priority"],
 				as_dict=True,
+				order_by="custom_priority asc",
 			)
 			if result:
 				account = result.account
@@ -199,8 +201,9 @@ class PayrollEntryQatarMixin:
 			result = frappe.db.get_value(
 				"Salary Component Account",
 				{**filters, "custom_department": department, "custom_designation": ["in", ["", None]]},
-				["account", "custom_is_accrual_reversal"],
+				["account", "custom_is_accrual_reversal", "custom_priority"],
 				as_dict=True,
+				order_by="custom_priority asc",
 			)
 			if result:
 				account = result.account
@@ -211,32 +214,35 @@ class PayrollEntryQatarMixin:
 			result = frappe.db.get_value(
 				"Salary Component Account",
 				{**filters, "custom_designation": designation, "custom_department": ["in", ["", None]]},
-				["account", "custom_is_accrual_reversal"],
+				["account", "custom_is_accrual_reversal", "custom_priority"],
 				as_dict=True,
+				order_by="custom_priority asc",
 			)
 			if result:
 				account = result.account
 				is_accrual_reversal = result.custom_is_accrual_reversal
 
 		if not account:
-			# Fallback to company only (original behavior)
+			# Fallback to company only (no department/designation filter)
 			result = frappe.db.get_value(
 				"Salary Component Account",
 				{**filters, "custom_department": ["in", ["", None]], "custom_designation": ["in", ["", None]]},
-				["account", "custom_is_accrual_reversal"],
+				["account", "custom_is_accrual_reversal", "custom_priority"],
 				as_dict=True,
+				order_by="custom_priority asc",
 			)
 			if result:
 				account = result.account
 				is_accrual_reversal = result.custom_is_accrual_reversal
 
 		if not account:
-			# Final fallback - any account for this component/company
+			# Final fallback - any account for this component/company (for backward compatibility)
 			result = frappe.db.get_value(
 				"Salary Component Account",
 				filters,
 				["account", "custom_is_accrual_reversal"],
 				as_dict=True,
+				order_by="custom_priority asc",
 			)
 			if result:
 				account = result.account
