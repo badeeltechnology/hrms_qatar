@@ -37,9 +37,11 @@ class PayrollEntryQatarMixin:
 		employees = list(set(item["employee"] for item in salary_components))
 		employee_details_map = self._get_employee_details_map(employees)
 
-		# Separate regular components from accrual reversal components
-		regular_entries = {}  # (account, cost_center) -> amount
-		accrual_reversal_entries = []  # List of {employee, account, amount, cost_center}
+		# Separate entries by type
+		# Regular entries: (account, cost_center, component_type) -> amount
+		regular_earning_entries = {}
+		regular_deduction_entries = {}
+		accrual_reversal_entries = []  # List of {employee, account, amount, cost_center, component_type}
 		employee_payable_amounts = {}  # employee -> {earnings, deductions}
 
 		for item in salary_components:
@@ -63,6 +65,7 @@ class PayrollEntryQatarMixin:
 			# Get cost center for employee
 			cost_center = self._get_cost_center_for_employee(employee, item.get("salary_structure"))
 			amount = flt(item["amount"])
+			component_type = item["parentfield"]  # "earnings" or "deductions"
 
 			if is_accrual_reversal:
 				# Track separately for employee-wise processing with party
@@ -71,22 +74,24 @@ class PayrollEntryQatarMixin:
 					"account": account,
 					"amount": amount,
 					"cost_center": cost_center,
-					"component_type": item["parentfield"],  # earnings or deductions
+					"component_type": component_type,
 				})
 			else:
-				# Aggregate as usual
+				# Aggregate by account and cost_center, but separate earnings from deductions
 				key = (account, cost_center)
-				regular_entries[key] = regular_entries.get(key, 0) + amount
-
-			# Track employee payable amounts
-			if employee_wise_accounting_enabled:
-				if employee not in employee_payable_amounts:
-					employee_payable_amounts[employee] = {"earnings": 0, "deductions": 0}
-
-				if item["parentfield"] == "earnings":
-					employee_payable_amounts[employee]["earnings"] += amount
+				if component_type == "earnings":
+					regular_earning_entries[key] = regular_earning_entries.get(key, 0) + amount
 				else:
-					employee_payable_amounts[employee]["deductions"] += amount
+					regular_deduction_entries[key] = regular_deduction_entries.get(key, 0) + amount
+
+			# Track employee payable amounts (always, for proper payable calculation)
+			if employee not in employee_payable_amounts:
+				employee_payable_amounts[employee] = {"earnings": 0, "deductions": 0}
+
+			if component_type == "earnings":
+				employee_payable_amounts[employee]["earnings"] += amount
+			else:
+				employee_payable_amounts[employee]["deductions"] += amount
 
 		# Build journal entry accounts
 		precision = frappe.get_precision("Journal Entry Account", "debit_in_account_currency")
@@ -96,13 +101,22 @@ class PayrollEntryQatarMixin:
 		currencies = []
 		payable_amount = 0
 
-		# Add regular entries
-		for (account, cost_center), amount in regular_entries.items():
+		# Add regular earning entries (DEBIT - expense)
+		for (account, cost_center), amount in regular_earning_entries.items():
 			if amount > 0:
 				payable_amount = self._add_accounting_entry(
 					accounts, account, cost_center, amount,
 					currencies, company_currency, payable_amount,
 					accounting_dimensions, precision, "debit"
+				)
+
+		# Add regular deduction entries (CREDIT - reduces payable)
+		for (account, cost_center), amount in regular_deduction_entries.items():
+			if amount > 0:
+				payable_amount = self._add_accounting_entry(
+					accounts, account, cost_center, amount,
+					currencies, company_currency, payable_amount,
+					accounting_dimensions, precision, "credit"
 				)
 
 		# Add accrual reversal entries (with employee party)
@@ -137,6 +151,9 @@ class PayrollEntryQatarMixin:
 
 		# Create journal entry
 		if accounts:
+			# Determine if party is required (for accrual reversal entries)
+			has_party_entries = bool(accrual_reversal_entries) or employee_wise_accounting_enabled
+
 			self.make_journal_entry(
 				accounts,
 				currencies,
@@ -147,7 +164,7 @@ class PayrollEntryQatarMixin:
 				),
 				submit_journal_entry=True,
 				submitted_salary_slips=submitted_salary_slips,
-				employee_wise_accounting_enabled=employee_wise_accounting_enabled or bool(accrual_reversal_entries),
+				employee_wise_accounting_enabled=has_party_entries,
 			)
 
 	def _get_salary_component_account_with_conditions(
