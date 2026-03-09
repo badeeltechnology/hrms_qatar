@@ -5,15 +5,17 @@
 class OvertimeSlipQatarMixin:
 	"""
 	Mixin for Overtime Slip to handle Qatar-specific overtime calculation:
-	Uses total_working_days instead of payment_days for hourly rate calculation.
+	Uses configurable days divisor method from Overtime Type.
 	"""
 
 	def _calculate_component_based_hourly_rate(self, overtime_type, standard_working_hours):
 		"""
-		Override to use total_working_days instead of payment_days.
+		Override to use configurable days divisor method.
 
-		This ensures overtime rate is calculated based on the full month's working days,
-		not the employee's actual paid days (which excludes absences).
+		The divisor method is configured per Overtime Type:
+		- Payment Days: Uses actual paid days (excludes absences)
+		- Total Working Days: Uses full month's working days
+		- Fixed 30 Days: Uses fixed 30 days (Qatar standard)
 		"""
 		from hrms.hr.doctype.salary_structure.salary_structure import get_assigned_salary_structure
 
@@ -32,7 +34,19 @@ class OvertimeSlipQatarMixin:
 			if data.salary_component in components and not data.get("additional_salary", None)
 		)
 
-		# Use fixed 30 days for Qatar (standard monthly calculation)
-		applicable_daily_amount = component_amount / 30
+		# Get days divisor based on configured method
+		days_divisor = self._get_days_divisor(overtime_type)
+		applicable_daily_amount = component_amount / days_divisor
 
 		return applicable_daily_amount / standard_working_hours
+
+	def _get_days_divisor(self, overtime_type):
+		"""Get the days divisor based on the configured method in Overtime Type."""
+		divisor_method = self.overtime_types[overtime_type].get("custom_days_divisor_method", "Fixed 30 Days")
+
+		if divisor_method == "Payment Days":
+			return max(self._cached_salary_slip.payment_days, 1)
+		elif divisor_method == "Total Working Days":
+			return max(self._cached_salary_slip.total_working_days, 1)
+		else:  # Fixed 30 Days (default)
+			return 30
