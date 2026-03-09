@@ -17,7 +17,7 @@ class OvertimeSlipQatarMixin:
 		- Total Working Days: Uses full month's working days
 		- Fixed 30 Days: Uses fixed 30 days (Qatar standard)
 		"""
-		from hrms.hr.doctype.salary_structure.salary_structure import get_assigned_salary_structure
+		from hrms.payroll.doctype.salary_structure_assignment.salary_structure_assignment import get_assigned_salary_structure
 
 		components = self.overtime_types[overtime_type]["components"] or []
 
