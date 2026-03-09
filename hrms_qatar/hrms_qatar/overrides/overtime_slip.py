@@ -32,8 +32,7 @@ class OvertimeSlipQatarMixin:
 			if data.salary_component in components and not data.get("additional_salary", None)
 		)
 
-		# Use total_working_days instead of payment_days for Qatar
-		working_days = max(self._cached_salary_slip.total_working_days, 1)
-		applicable_daily_amount = component_amount / working_days
+		# Use fixed 30 days for Qatar (standard monthly calculation)
+		applicable_daily_amount = component_amount / 30
 
 		return applicable_daily_amount / standard_working_hours
