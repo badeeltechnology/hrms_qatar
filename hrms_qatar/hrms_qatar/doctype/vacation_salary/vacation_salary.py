@@ -466,7 +466,15 @@ class VacationSalary(AccountsController):
 		make_gl_entries(gl_entries, cancel)
 
 	def get_gl_entries(self):
-		"""Get GL entry list for vacation salary."""
+		"""Get GL entry list for vacation salary.
+
+		Accounting:
+		- Debit: Accrual Account (clear the accrued liability)
+		- Credit: Payable Account (create payment obligation)
+
+		The expense was already booked during periodic accrual,
+		so we only clear the accrual here.
+		"""
 		gl_entry = []
 
 		# Payable entry (Credit)
@@ -476,7 +484,7 @@ class VacationSalary(AccountsController):
 					"account": self.payable_account,
 					"credit": self.vacation_salary_amount,
 					"credit_in_account_currency": self.vacation_salary_amount,
-					"against": self.expense_account,
+					"against": self.accrual_account,
 					"party_type": "Employee",
 					"party": self.employee,
 					"against_voucher_type": self.doctype,
@@ -487,14 +495,16 @@ class VacationSalary(AccountsController):
 			)
 		)
 
-		# Expense entry (Debit)
+		# Accrual entry (Debit) - Clear the accrued liability
 		gl_entry.append(
 			self.get_gl_dict(
 				{
-					"account": self.expense_account,
+					"account": self.accrual_account,
 					"debit": self.vacation_salary_amount,
 					"debit_in_account_currency": self.vacation_salary_amount,
 					"against": self.payable_account,
+					"party_type": "Employee",
+					"party": self.employee,
 					"cost_center": self.cost_center,
 				},
 				item=self,

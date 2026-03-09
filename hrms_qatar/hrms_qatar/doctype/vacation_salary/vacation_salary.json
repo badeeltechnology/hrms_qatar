@@ -36,7 +36,7 @@
   "vacation_salary_amount",
   "section_accounting",
   "pay_via_payment_entry",
-  "expense_account",
+  "accrual_account",
   "payable_account",
   "column_break_accounting",
   "currency",
@@ -262,9 +262,10 @@
   },
   {
    "depends_on": "pay_via_payment_entry",
-   "fieldname": "expense_account",
+   "description": "Accrual account to clear (debit) when paying vacation salary",
+   "fieldname": "accrual_account",
    "fieldtype": "Link",
-   "label": "Expense Account",
+   "label": "Accrual Account",
    "mandatory_depends_on": "pay_via_payment_entry",
    "options": "Account"
   },
