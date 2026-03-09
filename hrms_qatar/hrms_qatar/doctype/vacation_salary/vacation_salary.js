@@ -14,13 +14,13 @@ frappe.ui.form.on("Vacation Salary", {
 			};
 		});
 
-		// Set query for expense_account
-		frm.set_query("expense_account", function() {
+		// Set query for accrual_account (liability account for clearing accrual)
+		frm.set_query("accrual_account", function() {
 			return {
 				filters: {
 					company: frm.doc.company,
 					is_group: 0,
-					root_type: "Expense"
+					root_type: "Liability"
 				}
 			};
 		});
@@ -46,7 +46,7 @@ frappe.ui.form.on("Vacation Salary", {
 			};
 		});
 
-		// Add Calculate button
+		// Add Calculate button for draft documents
 		if (frm.doc.docstatus === 0 && frm.doc.employee) {
 			frm.add_custom_button(__("Calculate"), function() {
 				frm.call("calculate_vacation_salary").then(() => {
@@ -54,6 +54,34 @@ frappe.ui.form.on("Vacation Salary", {
 				});
 			});
 		}
+
+		// Add Create Payment Entry button for submitted documents with pay_via_payment_entry
+		if (frm.doc.docstatus === 1 && frm.doc.pay_via_payment_entry) {
+			if (frm.doc.status === "Unpaid" || flt(frm.doc.paid_amount) < flt(frm.doc.vacation_salary_amount)) {
+				frm.add_custom_button(__("Create Payment Entry"), function() {
+					frm.trigger("make_payment_entry");
+				}, __("Create"));
+			}
+		}
+	},
+
+	make_payment_entry(frm) {
+		return frappe.call({
+			method: "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry",
+			args: {
+				dt: frm.doc.doctype,
+				dn: frm.doc.name,
+				party_type: "Employee",
+				party: frm.doc.employee,
+				party_amount: frm.doc.vacation_salary_amount - flt(frm.doc.paid_amount),
+			},
+			callback: function(r) {
+				if (r.message) {
+					var doc = frappe.model.sync(r.message);
+					frappe.set_route("Form", doc[0].doctype, doc[0].name);
+				}
+			}
+		});
 	},
 
 	employee(frm) {
@@ -120,7 +148,7 @@ frappe.ui.form.on("Vacation Salary", {
 		if (frm.doc.pay_via_payment_entry) {
 			frm.set_value("payroll_date", null);
 		} else {
-			frm.set_value("expense_account", null);
+			frm.set_value("accrual_account", null);
 			frm.set_value("payable_account", null);
 			frm.set_value("cost_center", null);
 		}
