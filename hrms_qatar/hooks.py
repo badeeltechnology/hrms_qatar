@@ -52,7 +52,9 @@ fixtures = [
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
+doctype_js = {
+	"Full and Final Statement": "public/js/full_and_final_statement.js"
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -182,14 +184,15 @@ doc_events = {
 extend_doctype_class = {
 	"Payroll Entry": "hrms_qatar.hrms_qatar.overrides.payroll_entry.PayrollEntryQatarMixin",
 	"Overtime Slip": "hrms_qatar.hrms_qatar.overrides.overtime_slip.OvertimeSlipQatarMixin",
+	"Full and Final Statement": "hrms_qatar.hrms_qatar.overrides.full_and_final_statement.FullAndFinalStatementQatarMixin",
 }
 
 # Overriding Methods
 # ------------------------------
-#
-# override_whitelisted_methods = {
-# 	"frappe.desk.doctype.event.event.get_events": "hrms_qatar.event.get_events"
-# }
+
+override_whitelisted_methods = {
+	"hrms.hr.doctype.full_and_final_statement.full_and_final_statement.get_account_and_amount": "hrms_qatar.hrms_qatar.overrides.full_and_final_statement.get_account_and_amount"
+}
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
