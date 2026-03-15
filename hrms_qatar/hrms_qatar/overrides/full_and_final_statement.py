@@ -20,6 +20,7 @@ class FullAndFinalStatementQatarMixin:
 		]
 		return components
 
+	@frappe.whitelist()
 	def get_outstanding_statements(self):
 		"""Override to fetch Vacation Salary records along with other payables."""
 		if not self.relieving_date:
