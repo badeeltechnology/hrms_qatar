@@ -58,6 +58,12 @@ frappe.query_reports["WPS"] = {
 			label: __("Bank"),
 			fieldtype: "Link",
 			options: "Bank"
+		},
+		{
+			fieldname: "salary_mode",
+			label: __("Salary Mode"),
+			fieldtype: "Select",
+			options: "\nBank\nCash\nCheque"
 		}
 	]
 };
