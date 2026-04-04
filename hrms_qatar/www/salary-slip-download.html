@@ -1,0 +1,82 @@
+{% extends "templates/web.html" %}
+
+{% block page_content %}
+<div class="row justify-content-center mt-5">
+	<div class="col-md-5">
+		<h3 class="mb-4">{{ _("Download Salary Slip") }}</h3>
+		<div id="slip-alert" class="alert" style="display: none;"></div>
+		<form id="salary-slip-form" onsubmit="return false;">
+			<div class="form-group">
+				<label for="employee_code">{{ _("Employee Code") }}</label>
+				<input class="form-control" id="employee_code" type="text"
+					placeholder="e.g. HR-EMP-00001" required />
+			</div>
+			<div class="form-group">
+				<label for="qid">{{ _("QID") }}</label>
+				<input class="form-control" id="qid" type="text"
+					placeholder="{{ _('Enter your QID') }}" required />
+			</div>
+			<div class="form-group">
+				<label for="date_of_birth">{{ _("Date of Birth") }}</label>
+				<input class="form-control" id="date_of_birth" type="date" required />
+			</div>
+			<button class="btn btn-primary btn-block mt-3" id="btn-download" type="submit">
+				{{ _("Download Salary Slip") }}
+			</button>
+		</form>
+	</div>
+</div>
+{% endblock %}
+
+{% block page_script %}
+<script>
+document.getElementById('salary-slip-form').addEventListener('submit', function () {
+	var alertEl = document.getElementById('slip-alert');
+	alertEl.style.display = 'none';
+
+	var employee_code = document.getElementById('employee_code').value.trim();
+	var qid = document.getElementById('qid').value.trim();
+	var date_of_birth = document.getElementById('date_of_birth').value;
+
+	if (!employee_code || !qid || !date_of_birth) {
+		alertEl.className = 'alert alert-warning';
+		alertEl.textContent = '{{ _("Please fill in all fields.") }}';
+		alertEl.style.display = 'block';
+		return;
+	}
+
+	var btn = document.getElementById('btn-download');
+	btn.disabled = true;
+	btn.textContent = '{{ _("Verifying...") }}';
+
+	frappe.call({
+		method: 'hrms_qatar.api.validate_salary_slip_access',
+		args: {
+			employee_code: employee_code,
+			qid: qid,
+			date_of_birth: date_of_birth
+		},
+		callback: function (r) {
+			if (r.message && r.message.success) {
+				btn.textContent = '{{ _("Downloading...") }}';
+				window.open(
+					'/api/method/hrms_qatar.api.download_salary_slip'
+					+ '?employee_code=' + encodeURIComponent(employee_code)
+					+ '&qid=' + encodeURIComponent(qid)
+					+ '&date_of_birth=' + encodeURIComponent(date_of_birth)
+				);
+			}
+			btn.disabled = false;
+			btn.textContent = '{{ _("Download Salary Slip") }}';
+		},
+		error: function () {
+			alertEl.className = 'alert alert-danger';
+			alertEl.textContent = '{{ _("Verification failed. Please check your details and try again.") }}';
+			alertEl.style.display = 'block';
+			btn.disabled = false;
+			btn.textContent = '{{ _("Download Salary Slip") }}';
+		}
+	});
+});
+</script>
+{% endblock %}
