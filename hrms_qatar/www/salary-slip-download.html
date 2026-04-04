@@ -47,36 +47,42 @@ document.getElementById('salary-slip-form').addEventListener('submit', function 
 
 	var btn = document.getElementById('btn-download');
 	btn.disabled = true;
-	btn.textContent = '{{ _("Verifying...") }}';
+	btn.textContent = '{{ _("Downloading...") }}';
 
-	frappe.call({
-		method: 'hrms_qatar.api.validate_salary_slip_access',
-		args: {
-			employee_code: employee_code,
-			qid: qid,
-			date_of_birth: date_of_birth
-		},
-		callback: function (r) {
-			if (r.message && r.message.success) {
-				btn.textContent = '{{ _("Downloading...") }}';
-				window.open(
-					'/api/method/hrms_qatar.api.download_salary_slip'
-					+ '?employee_code=' + encodeURIComponent(employee_code)
-					+ '&qid=' + encodeURIComponent(qid)
-					+ '&date_of_birth=' + encodeURIComponent(date_of_birth)
-				);
+	var url = '/api/method/hrms_qatar.api.download_salary_slip'
+		+ '?employee_code=' + encodeURIComponent(employee_code)
+		+ '&qid=' + encodeURIComponent(qid)
+		+ '&date_of_birth=' + encodeURIComponent(date_of_birth);
+
+	fetch(url)
+		.then(function (response) {
+			if (!response.ok) {
+				return response.json().then(function (data) {
+					throw new Error(data._server_messages
+						? JSON.parse(JSON.parse(data._server_messages)[0]).message
+						: '{{ _("Verification failed. Please check your details and try again.") }}');
+				});
 			}
+			return response.blob();
+		})
+		.then(function (blob) {
+			var a = document.createElement('a');
+			a.href = URL.createObjectURL(blob);
+			a.download = 'Salary-Slip.pdf';
+			document.body.appendChild(a);
+			a.click();
+			document.body.removeChild(a);
+			URL.revokeObjectURL(a.href);
 			btn.disabled = false;
 			btn.textContent = '{{ _("Download Salary Slip") }}';
-		},
-		error: function () {
+		})
+		.catch(function (err) {
 			alertEl.className = 'alert alert-danger';
-			alertEl.textContent = '{{ _("Verification failed. Please check your details and try again.") }}';
+			alertEl.textContent = err.message || '{{ _("Verification failed. Please check your details and try again.") }}';
 			alertEl.style.display = 'block';
 			btn.disabled = false;
 			btn.textContent = '{{ _("Download Salary Slip") }}';
-		}
-	});
+		});
 });
 </script>
 {% endblock %}
