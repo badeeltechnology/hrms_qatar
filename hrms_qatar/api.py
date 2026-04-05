@@ -15,6 +15,7 @@ def _verify_employee(employee_code, qid):
 			"custom_qid": qid,
 		},
 		"name",
+		cache=False,
 	)
 
 	if not employee:
@@ -26,53 +27,68 @@ def _verify_employee(employee_code, qid):
 	return employee
 
 
-def _get_latest_salary_slip(employee):
-	"""Get the latest submitted Salary Slip for the given employee."""
-	salary_slip = frappe.db.get_value(
+@frappe.whitelist(allow_guest=True)
+@rate_limit(limit=5, seconds=60)
+def get_salary_slips(employee_code, qid):
+	"""Return list of submitted salary slips for the employee."""
+	employee = _verify_employee(employee_code, qid)
+
+	slips = frappe.get_all(
 		"Salary Slip",
-		{
-			"employee": employee,
-			"docstatus": 1,
-		},
-		"name",
+		filters={"employee": employee, "docstatus": 1},
+		fields=["name", "posting_date", "start_date", "end_date", "net_pay"],
 		order_by="posting_date desc, creation desc",
+		ignore_permissions=True,
 	)
 
-	if not salary_slip:
+	if not slips:
 		frappe.throw(
-			_("No submitted salary slip found for this employee."),
+			_("No submitted salary slips found for this employee."),
 			frappe.DoesNotExistError,
 		)
 
-	return salary_slip
+	return slips
 
 
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=5, seconds=60)
-def validate_salary_slip_access(employee_code, qid):
-	"""Validate employee credentials and check that a salary slip exists."""
-	employee = _verify_employee(employee_code, qid)
-	_get_latest_salary_slip(employee)
-	return {"success": True}
-
-
-@frappe.whitelist(allow_guest=True)
-@rate_limit(limit=5, seconds=60)
-def download_salary_slip(employee_code, qid):
+def download_salary_slip(employee_code, qid, salary_slip=None):
 	"""Verify employee credentials and return the latest salary slip as PDF."""
 	employee = _verify_employee(employee_code, qid)
-	salary_slip_name = _get_latest_salary_slip(employee)
 
-	frappe.flags.ignore_permissions = True
+	if not salary_slip:
+		# Get the latest submitted salary slip
+		salary_slip = frappe.db.get_value(
+			"Salary Slip",
+			{"employee": employee, "docstatus": 1},
+			"name",
+			order_by="posting_date desc, creation desc",
+		)
+	else:
+		# Verify the salary slip belongs to this employee
+		salary_slip = frappe.db.get_value(
+			"Salary Slip",
+			{"name": salary_slip, "employee": employee, "docstatus": 1},
+			"name",
+		)
+
+	if not salary_slip:
+		frappe.throw(
+			_("No submitted salary slip found."),
+			frappe.DoesNotExistError,
+		)
+
+	original_user = frappe.session.user
+	frappe.set_user("Administrator")
 	try:
 		pdf_content = frappe.get_print(
 			"Salary Slip",
-			salary_slip_name,
+			salary_slip,
 			as_pdf=True,
 		)
 	finally:
-		frappe.flags.ignore_permissions = False
+		frappe.set_user(original_user)
 
-	frappe.local.response.filename = f"Salary-Slip-{salary_slip_name}.pdf"
+	frappe.local.response.filename = f"Salary-Slip-{salary_slip}.pdf"
 	frappe.local.response.filecontent = pdf_content
 	frappe.local.response.type = "download"
