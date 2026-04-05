@@ -20,7 +20,7 @@ def _verify_employee(employee_code, qid):
 
 	if not employee:
 		frappe.throw(
-			_("Invalid credentials. Please check your Employee Code and QID."),
+			_("Employee Code and QID do not match. Please verify and try again."),
 			frappe.ValidationError,
 		)
 
