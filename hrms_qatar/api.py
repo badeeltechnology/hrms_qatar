@@ -3,9 +3,9 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 
 
-def _verify_employee(employee_code, qid, date_of_birth):
-	"""Verify that employee_code, custom_qid, and date_of_birth all match a single Employee record."""
-	if not employee_code or not qid or not date_of_birth:
+def _verify_employee(employee_code, qid):
+	"""Verify that employee_code and custom_qid match a single Employee record."""
+	if not employee_code or not qid:
 		frappe.throw(_("All fields are required."), frappe.ValidationError)
 
 	employee = frappe.db.get_value(
@@ -13,14 +13,13 @@ def _verify_employee(employee_code, qid, date_of_birth):
 		{
 			"name": employee_code,
 			"custom_qid": qid,
-			"date_of_birth": date_of_birth,
 		},
 		"name",
 	)
 
 	if not employee:
 		frappe.throw(
-			_("Invalid credentials. Please check your Employee Code, QID, and Date of Birth."),
+			_("Invalid credentials. Please check your Employee Code and QID."),
 			frappe.ValidationError,
 		)
 
@@ -50,18 +49,18 @@ def _get_latest_salary_slip(employee):
 
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=5, seconds=60)
-def validate_salary_slip_access(employee_code, qid, date_of_birth):
+def validate_salary_slip_access(employee_code, qid):
 	"""Validate employee credentials and check that a salary slip exists."""
-	employee = _verify_employee(employee_code, qid, date_of_birth)
+	employee = _verify_employee(employee_code, qid)
 	_get_latest_salary_slip(employee)
 	return {"success": True}
 
 
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=5, seconds=60)
-def download_salary_slip(employee_code, qid, date_of_birth):
+def download_salary_slip(employee_code, qid):
 	"""Verify employee credentials and return the latest salary slip as PDF."""
-	employee = _verify_employee(employee_code, qid, date_of_birth)
+	employee = _verify_employee(employee_code, qid)
 	salary_slip_name = _get_latest_salary_slip(employee)
 
 	frappe.flags.ignore_permissions = True
@@ -76,4 +75,4 @@ def download_salary_slip(employee_code, qid, date_of_birth):
 
 	frappe.local.response.filename = f"Salary-Slip-{salary_slip_name}.pdf"
 	frappe.local.response.filecontent = pdf_content
-	frappe.local.response.type = "pdf"
+	frappe.local.response.type = "download"

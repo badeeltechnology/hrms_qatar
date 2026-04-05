@@ -5,84 +5,21 @@
 	<div class="col-md-5">
 		<h3 class="mb-4">{{ _("Download Salary Slip") }}</h3>
 		<div id="slip-alert" class="alert" style="display: none;"></div>
-		<form id="salary-slip-form" onsubmit="return false;">
+		<form method="GET" action="/api/method/hrms_qatar.api.download_salary_slip">
 			<div class="form-group">
 				<label for="employee_code">{{ _("Employee Code") }}</label>
-				<input class="form-control" id="employee_code" type="text"
+				<input class="form-control" name="employee_code" id="employee_code" type="text"
 					placeholder="e.g. HR-EMP-00001" required />
 			</div>
 			<div class="form-group">
 				<label for="qid">{{ _("QID") }}</label>
-				<input class="form-control" id="qid" type="text"
+				<input class="form-control" name="qid" id="qid" type="text"
 					placeholder="{{ _('Enter your QID') }}" required />
 			</div>
-			<div class="form-group">
-				<label for="date_of_birth">{{ _("Date of Birth") }}</label>
-				<input class="form-control" id="date_of_birth" type="date" required />
-			</div>
-			<button class="btn btn-primary btn-block mt-3" id="btn-download" type="submit">
+			<button class="btn btn-primary btn-block mt-3" type="submit">
 				{{ _("Download Salary Slip") }}
 			</button>
 		</form>
 	</div>
 </div>
-{% endblock %}
-
-{% block page_script %}
-<script>
-document.getElementById('salary-slip-form').addEventListener('submit', function () {
-	var alertEl = document.getElementById('slip-alert');
-	alertEl.style.display = 'none';
-
-	var employee_code = document.getElementById('employee_code').value.trim();
-	var qid = document.getElementById('qid').value.trim();
-	var date_of_birth = document.getElementById('date_of_birth').value;
-
-	if (!employee_code || !qid || !date_of_birth) {
-		alertEl.className = 'alert alert-warning';
-		alertEl.textContent = '{{ _("Please fill in all fields.") }}';
-		alertEl.style.display = 'block';
-		return;
-	}
-
-	var btn = document.getElementById('btn-download');
-	btn.disabled = true;
-	btn.textContent = '{{ _("Downloading...") }}';
-
-	var url = '/api/method/hrms_qatar.api.download_salary_slip'
-		+ '?employee_code=' + encodeURIComponent(employee_code)
-		+ '&qid=' + encodeURIComponent(qid)
-		+ '&date_of_birth=' + encodeURIComponent(date_of_birth);
-
-	fetch(url)
-		.then(function (response) {
-			if (!response.ok) {
-				return response.json().then(function (data) {
-					throw new Error(data._server_messages
-						? JSON.parse(JSON.parse(data._server_messages)[0]).message
-						: '{{ _("Verification failed. Please check your details and try again.") }}');
-				});
-			}
-			return response.blob();
-		})
-		.then(function (blob) {
-			var a = document.createElement('a');
-			a.href = URL.createObjectURL(blob);
-			a.download = 'Salary-Slip.pdf';
-			document.body.appendChild(a);
-			a.click();
-			document.body.removeChild(a);
-			URL.revokeObjectURL(a.href);
-			btn.disabled = false;
-			btn.textContent = '{{ _("Download Salary Slip") }}';
-		})
-		.catch(function (err) {
-			alertEl.className = 'alert alert-danger';
-			alertEl.textContent = err.message || '{{ _("Verification failed. Please check your details and try again.") }}';
-			alertEl.style.display = 'block';
-			btn.disabled = false;
-			btn.textContent = '{{ _("Download Salary Slip") }}';
-		});
-});
-</script>
 {% endblock %}
