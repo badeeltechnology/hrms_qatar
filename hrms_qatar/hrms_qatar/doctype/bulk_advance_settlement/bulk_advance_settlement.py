@@ -79,6 +79,17 @@ class BulkAdvanceSettlement(Document):
 			frappe.throw(_("Please select a Company first"))
 
 		# Get Employee Advances that are Paid and have repay_unclaimed_amount_from_salary checked
+		conditions = "ea.company = %(company)s"
+		values = {"company": self.company}
+
+		if getattr(self, "department", None):
+			conditions += " AND ea.department = %(department)s"
+			values["department"] = self.department
+
+		if getattr(self, "branch", None):
+			conditions += " AND emp.branch = %(branch)s"
+			values["branch"] = self.branch
+
 		advances = frappe.db.sql(
 			"""
 			SELECT
@@ -92,14 +103,15 @@ class BulkAdvanceSettlement(Document):
 				ea.claimed_amount,
 				ea.return_amount
 			FROM `tabEmployee Advance` ea
-			WHERE ea.company = %s
+			INNER JOIN `tabEmployee` emp ON emp.name = ea.employee
+			WHERE {conditions}
 				AND ea.docstatus = 1
 				AND ea.status = 'Paid'
 				AND ea.repay_unclaimed_amount_from_salary = 1
 				AND (ea.advance_amount - ea.claimed_amount - ea.return_amount) > 0
 			ORDER BY ea.employee, ea.posting_date
-			""",
-			(self.company,),
+			""".format(conditions=conditions),
+			values,
 			as_dict=True,
 		)
 

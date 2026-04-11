@@ -10,6 +10,14 @@ frappe.ui.form.on("Bulk Advance Settlement", {
 				},
 			};
 		});
+
+		frm.set_query("department", function () {
+			return {
+				filters: {
+					company: frm.doc.company,
+				},
+			};
+		});
 	},
 
 	refresh(frm) {
