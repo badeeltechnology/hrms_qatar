@@ -24,6 +24,13 @@
 
 {% block page_script %}
 <script>
+function parseServerMessage(data) {
+	if (data._server_messages) {
+		try { return JSON.parse(JSON.parse(data._server_messages)[0]).message; } catch(e) {}
+	}
+	return '{{ _("Something went wrong. Please try again.") }}';
+}
+
 document.getElementById('btn-download').addEventListener('click', function () {
 	var alertEl = document.getElementById('slip-alert');
 	alertEl.style.display = 'none';
@@ -42,45 +49,27 @@ document.getElementById('btn-download').addEventListener('click', function () {
 	btn.disabled = true;
 	btn.textContent = '{{ _("Downloading...") }}';
 
-	var url = '/api/method/hrms_qatar.api.download_salary_slip'
+	// Validate credentials first, then trigger download via browser navigation
+	fetch('/api/method/hrms_qatar.api.get_salary_slips'
 		+ '?employee_code=' + encodeURIComponent(employee_code)
-		+ '&qid=' + encodeURIComponent(qid);
-
-	fetch(url)
+		+ '&qid=' + encodeURIComponent(qid))
 		.then(function (response) {
 			if (!response.ok) {
 				return response.json().then(function (data) {
-					var msg = '{{ _("Something went wrong. Please try again.") }}';
-					if (data._server_messages) {
-						try { msg = JSON.parse(JSON.parse(data._server_messages)[0]).message; } catch(e) {}
-					}
-					throw new Error(msg);
+					throw new Error(parseServerMessage(data));
 				});
 			}
-			var filename = 'Salary-Slip.pdf';
-			var cd = response.headers.get('Content-Disposition');
-			if (cd) {
-				var match = cd.match(/filename="?([^"]+)"?/);
-				if (match) filename = match[1];
-			}
-			return response.blob().then(function (blob) {
-				var a = document.createElement('a');
-				a.href = URL.createObjectURL(blob);
-				a.download = filename;
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				URL.revokeObjectURL(a.href);
-			});
-		})
-		.then(function () {
-			btn.disabled = false;
-			btn.textContent = '{{ _("Download Salary Slip") }}';
+			// Credentials valid – trigger download via direct navigation
+			window.location.href = '/api/method/hrms_qatar.api.download_salary_slip'
+				+ '?employee_code=' + encodeURIComponent(employee_code)
+				+ '&qid=' + encodeURIComponent(qid);
 		})
 		.catch(function (err) {
 			alertEl.className = 'alert alert-danger';
 			alertEl.textContent = err.message;
 			alertEl.style.display = 'block';
+		})
+		.then(function () {
 			btn.disabled = false;
 			btn.textContent = '{{ _("Download Salary Slip") }}';
 		});
