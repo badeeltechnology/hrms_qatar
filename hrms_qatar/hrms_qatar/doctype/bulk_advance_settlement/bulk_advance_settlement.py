@@ -90,6 +90,9 @@ class BulkAdvanceSettlement(Document):
 			conditions += " AND emp.branch = %(branch)s"
 			values["branch"] = self.branch
 
+		if getattr(self, "only_repay_from_salary", 1):
+			conditions += " AND ea.repay_unclaimed_amount_from_salary = 1"
+
 		advances = frappe.db.sql(
 			"""
 			SELECT
@@ -107,7 +110,6 @@ class BulkAdvanceSettlement(Document):
 			WHERE {conditions}
 				AND ea.docstatus = 1
 				AND ea.status = 'Paid'
-				AND ea.repay_unclaimed_amount_from_salary = 1
 				AND (ea.advance_amount - ea.claimed_amount - ea.return_amount) > 0
 			ORDER BY ea.employee, ea.posting_date
 			""".format(conditions=conditions),
@@ -119,22 +121,14 @@ class BulkAdvanceSettlement(Document):
 			frappe.msgprint(_("No open Employee Advances found for {0}").format(self.company))
 			return
 
-		# Filter out advances that already have an unprocessed Additional Salary deduction
+		# Employee Advance balance is the source of truth
+		# (return_amount is updated when Additional Salary is submitted)
 		self.advances = []
 		for adv in advances:
-			# Check if there's already an Additional Salary for this advance
-			existing = frappe.db.exists(
-				"Additional Salary",
-				{
-					"ref_doctype": "Employee Advance",
-					"ref_docname": adv.employee_advance,
-					"docstatus": 1,
-				},
-			)
-			if existing:
-				continue
-
 			balance = flt(adv.advance_amount) - flt(adv.claimed_amount) - flt(adv.return_amount)
+
+			if balance <= 0:
+				continue
 
 			self.append(
 				"advances",
@@ -152,4 +146,4 @@ class BulkAdvanceSettlement(Document):
 			)
 
 		if not self.advances:
-			frappe.msgprint(_("All open advances already have Additional Salary deductions"))
+			frappe.msgprint(_("No advances with remaining balance found"))

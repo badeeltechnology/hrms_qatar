@@ -14,6 +14,7 @@
   "amended_from",
   "filter_section",
   "department",
+  "only_repay_from_salary",
   "column_break_filter",
   "branch",
   "section_break_advances",
@@ -74,6 +75,13 @@
    "fieldtype": "Link",
    "label": "Department",
    "options": "Department"
+  },
+  {
+   "fieldname": "only_repay_from_salary",
+   "fieldtype": "Check",
+   "label": "Only Repay from Salary",
+   "description": "If checked, only includes advances with 'Repay Unclaimed Amount from Salary' enabled",
+   "default": "1"
   },
   {
    "fieldname": "column_break_filter",
