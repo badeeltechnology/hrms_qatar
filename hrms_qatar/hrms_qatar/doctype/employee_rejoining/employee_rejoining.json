@@ -2,7 +2,7 @@
  "actions": [],
  "allow_rename": 1,
  "autoname": "naming_series:",
- "creation": "2025-01-24 12:00:00.000000",
+ "creation": "2025-01-24 12:00:00",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -17,6 +17,7 @@
   "section_rejoining_details",
   "expected_rejoining_date",
   "actual_rejoining_date",
+  "remark",
   "column_break_2",
   "rejoining_status",
   "days_late",
@@ -176,11 +177,11 @@
    "label": "Early Return Adjustments"
   },
   {
+   "allow_bulk_edit": 1,
    "fieldname": "early_return_adjustments",
    "fieldtype": "Table",
    "label": "Leave Adjustments",
-   "options": "Early Return Leave Adjustment",
-   "allow_bulk_edit": 1
+   "options": "Early Return Leave Adjustment"
   },
   {
    "fieldname": "amended_from",
@@ -190,13 +191,18 @@
    "options": "Employee Rejoining",
    "print_hide": 1,
    "read_only": 1
+  },
+  {
+   "fieldname": "remark",
+   "fieldtype": "Small Text",
+   "label": "Remark"
   }
  ],
  "icon": "fa fa-sign-in",
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-01-24 12:00:00.000000",
+ "modified": "2026-04-19 12:27:42.144316",
  "modified_by": "Administrator",
  "module": "Hrms Qatar",
  "name": "Employee Rejoining",
@@ -230,6 +236,7 @@
    "write": 1
   }
  ],
+ "row_format": "Dynamic",
  "search_fields": "employee,employee_name,vacation_request",
  "sort_field": "creation",
  "sort_order": "DESC",
