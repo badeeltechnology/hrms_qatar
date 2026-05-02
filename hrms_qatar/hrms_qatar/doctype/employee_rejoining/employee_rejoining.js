@@ -138,8 +138,7 @@ frappe.ui.form.on("Employee Rejoining", {
 
 frappe.ui.form.on("Early Return Leave Adjustment", {
 	form_render(frm, cdt, cdn) {
-		let row = locals[cdt][cdn];
-		if (!row.is_lwp && frm.doc.docstatus === 0) {
+		if (frm.doc.docstatus === 0) {
 			frm.fields_dict.early_return_adjustments.grid.grid_rows_by_docname[cdn].toggle_editable("adjustment_days", true);
 		}
 	},

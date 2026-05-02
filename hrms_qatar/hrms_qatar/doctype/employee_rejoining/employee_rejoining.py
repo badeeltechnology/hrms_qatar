@@ -159,7 +159,7 @@ class EmployeeRejoining(Document):
 
 		count = 0
 		for row in self.early_return_adjustments:
-			if not row.adjustment_days or flt(row.adjustment_days) <= 0 or row.is_lwp:
+			if not row.adjustment_days or flt(row.adjustment_days) <= 0:
 				continue
 
 			allocation = self.get_current_leave_allocation(row.leave_type)
@@ -225,7 +225,7 @@ class EmployeeRejoining(Document):
 
 		count = 0
 		for row in self.early_return_adjustments:
-			if not row.leave_adjustment or row.is_lwp:
+			if not row.leave_adjustment:
 				continue
 
 			doc = frappe.get_doc("Leave Adjustment", row.leave_adjustment)
@@ -322,7 +322,7 @@ def get_early_return_adjustments(vacation_request, actual_rejoining_date):
 				"unused_from_date": unused_from,
 				"unused_to_date": unused_to,
 				"suggested_days": flt(unused_days, 1),
-				"adjustment_days": 0 if is_lwp else flt(unused_days, 1),
+				"adjustment_days": flt(unused_days, 1),
 			})
 
 	return adjustments
