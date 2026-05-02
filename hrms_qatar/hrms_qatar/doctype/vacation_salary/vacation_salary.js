@@ -67,13 +67,11 @@ frappe.ui.form.on("Vacation Salary", {
 
 	make_payment_entry(frm) {
 		return frappe.call({
-			method: "erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry",
+			method: "hrms.overrides.employee_payment_entry.get_payment_entry_for_employee",
 			args: {
 				dt: frm.doc.doctype,
 				dn: frm.doc.name,
-				party_type: "Employee",
-				party: frm.doc.employee,
-				party_amount: frm.doc.vacation_salary_amount - flt(frm.doc.paid_amount),
+				party_amount: flt(frm.doc.vacation_salary_amount - flt(frm.doc.paid_amount), 2),
 			},
 			callback: function(r) {
 				if (r.message) {

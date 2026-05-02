@@ -18,13 +18,15 @@ def _patched_get_party_account(doc):
 
 
 def _patched_get_grand_total(doc, party_amount, party_account_currency):
+	if doc.doctype == "Vacation Salary":
+		grand_total = flt(doc.vacation_salary_amount, 2)
+		outstanding = flt(grand_total - flt(doc.paid_amount), 2)
+		if party_amount:
+			outstanding = min(flt(party_amount, 2), outstanding)
+		return grand_total, outstanding
 	if party_amount:
 		party_amount = flt(party_amount)
 		return party_amount, party_amount
-	if doc.doctype == "Vacation Salary":
-		grand_total = flt(doc.vacation_salary_amount)
-		outstanding = grand_total - flt(doc.paid_amount)
-		return grand_total, outstanding
 	return _original_get_grand_total(doc, party_amount, party_account_currency)
 
 
@@ -37,11 +39,12 @@ def _patched_get_total_amount(ref_doc, party_account_currency, company_currency)
 def _patched_get_ref_details(reference_doctype, reference_name, party_account_currency):
 	if reference_doctype == "Vacation Salary":
 		ref_doc = frappe.get_doc(reference_doctype, reference_name)
+		outstanding = flt(flt(ref_doc.vacation_salary_amount) - flt(ref_doc.paid_amount), 2)
 		return frappe._dict(
 			{
 				"due_date": ref_doc.get("due_date"),
-				"total_amount": flt(ref_doc.vacation_salary_amount),
-				"outstanding_amount": flt(ref_doc.vacation_salary_amount) - flt(ref_doc.paid_amount),
+				"total_amount": flt(ref_doc.vacation_salary_amount, 2),
+				"outstanding_amount": outstanding,
 				"exchange_rate": 1,
 			}
 		)
