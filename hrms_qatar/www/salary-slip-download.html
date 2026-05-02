@@ -43,9 +43,6 @@
 		</div>
 	</div>
 </div>
-{% endblock %}
-
-{% block page_script %}
 <script>
 var employeeCode = '';
 var employeeQid = '';
@@ -100,48 +97,53 @@ document.getElementById('btn-verify').addEventListener('click', function () {
 	btn.disabled = true;
 	btn.textContent = '{{ _("Loading...") }}';
 
-	fetch('/api/method/hrms_qatar.api.get_salary_slips'
+	var xhr = new XMLHttpRequest();
+	xhr.open('GET', '/api/method/hrms_qatar.api.get_salary_slips'
 		+ '?employee_code=' + encodeURIComponent(employeeCode)
-		+ '&qid=' + encodeURIComponent(employeeQid))
-		.then(function (response) {
-			if (!response.ok) {
-				return response.json().then(function (data) {
-					throw new Error(parseServerMessage(data));
-				});
-			}
-			return response.json();
-		})
-		.then(function (data) {
-			var slips = data.message || [];
-			if (!slips.length) {
-				showAlert('{{ _("No salary slips found.") }}', 'warning');
-				return;
-			}
+		+ '&qid=' + encodeURIComponent(employeeQid), true);
+	xhr.setRequestHeader('Accept', 'application/json');
+	xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+	xhr.onreadystatechange = function () {
+		if (xhr.readyState !== 4) return;
+		btn.disabled = false;
+		btn.textContent = '{{ _("View Salary Slips") }}';
 
-			document.getElementById('employee-name').textContent = employeeCode;
+		try {
+			var data = JSON.parse(xhr.responseText);
+		} catch (e) {
+			showAlert('{{ _("Something went wrong. Please try again.") }}');
+			return;
+		}
 
-			var tbody = document.getElementById('slips-table');
-			tbody.innerHTML = '';
+		if (xhr.status !== 200) {
+			showAlert(parseServerMessage(data));
+			return;
+		}
 
-			slips.forEach(function (slip) {
-				var tr = document.createElement('tr');
-				tr.innerHTML = '<td>' + slip.name + '</td>'
-					+ '<td>' + formatDate(slip.start_date) + ' - ' + formatDate(slip.end_date) + '</td>'
-					+ '<td>' + formatCurrency(slip.net_pay) + '</td>'
-					+ '<td><button class="btn btn-sm btn-primary" onclick="downloadSlip(\'' + slip.name + '\')">{{ _("Download") }}</button></td>';
-				tbody.appendChild(tr);
-			});
+		var slips = data.message || [];
+		if (!slips.length) {
+			showAlert('{{ _("No salary slips found.") }}', 'warning');
+			return;
+		}
 
-			document.getElementById('login-section').style.display = 'none';
-			document.getElementById('slips-section').style.display = 'block';
-		})
-		.catch(function (err) {
-			showAlert(err.message);
-		})
-		.finally(function () {
-			btn.disabled = false;
-			btn.textContent = '{{ _("View Salary Slips") }}';
+		document.getElementById('employee-name').textContent = employeeCode;
+
+		var tbody = document.getElementById('slips-table');
+		tbody.innerHTML = '';
+
+		slips.forEach(function (slip) {
+			var tr = document.createElement('tr');
+			tr.innerHTML = '<td>' + slip.name + '</td>'
+				+ '<td>' + formatDate(slip.start_date) + ' - ' + formatDate(slip.end_date) + '</td>'
+				+ '<td>' + formatCurrency(slip.net_pay) + '</td>'
+				+ '<td><button class="btn btn-sm btn-primary" onclick="downloadSlip(\'' + slip.name + '\')">{{ _("Download") }}</button></td>';
+			tbody.appendChild(tr);
 		});
+
+		document.getElementById('login-section').style.display = 'none';
+		document.getElementById('slips-section').style.display = 'block';
+	};
+	xhr.send();
 });
 
 document.getElementById('btn-back').addEventListener('click', function () {
