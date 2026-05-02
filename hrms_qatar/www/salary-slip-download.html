@@ -59,8 +59,8 @@ function formatCurrency(amount) {
 	return 'QAR ' + parseFloat(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function getMonthLabel(startDate) {
-	var d = new Date(startDate);
+function getMonthLabel(postingDate) {
+	var d = new Date(postingDate);
 	return monthNames[d.getMonth()] + ' ' + d.getFullYear();
 }
 
@@ -125,7 +125,7 @@ document.getElementById('btn-verify').addEventListener('click', function () {
 			card.className = 'card mb-2';
 			card.innerHTML = '<div class="card-body d-flex justify-content-between align-items-center py-3 px-3">'
 				+ '<div>'
-				+ '<strong>' + getMonthLabel(slip.start_date) + '</strong>'
+				+ '<strong>' + getMonthLabel(slip.posting_date) + '</strong>'
 				+ '<div class="text-muted small">' + formatCurrency(slip.net_pay) + '</div>'
 				+ '</div>'
 				+ '<button class="btn btn-sm btn-primary" onclick="downloadSlip(\'' + slip.name + '\')">'
