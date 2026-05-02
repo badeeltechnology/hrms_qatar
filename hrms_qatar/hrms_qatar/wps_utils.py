@@ -155,7 +155,7 @@ def calculate_salary_breakdowns(row, wps_format="V1 - Simple"):
 					result
 				)
 			else:
-				# Default: net_salary minus all mapped amounts
+				# Default: gross_pay minus all mapped amounts
 				mapped_total = sum([
 					result.get("basic_salary", 0),
 					result.get("housing_allowance", 0),
@@ -163,7 +163,7 @@ def calculate_salary_breakdowns(row, wps_format="V1 - Simple"):
 					result.get("transportation_allowance", 0),
 					result.get("ot_allowance", 0),
 				])
-				calculated_value = flt(result.get("net_salary", 0) - mapped_total, 2)
+				calculated_value = flt(result.get("gross_pay", 0) - mapped_total, 2)
 
 			result[field_name] = max(0, calculated_value)
 
@@ -227,8 +227,9 @@ def calculate_salary_breakdowns_fallback(row, wps_format="V1 - Simple"):
 		ot_allowance = flt(ot[0].total if ot else 0, 2)
 
 		# Calculate extra income (remaining)
+		gross_pay = flt(row.get("gross_pay", 0)) or (flt(row.get("net_salary", 0)) + flt(row.get("total_deduction", 0)))
 		mapped_total = basic_salary + housing_allowance + food_allowance + transportation_allowance + ot_allowance
-		extra_income = max(0, flt(row.get("net_salary", 0)) - mapped_total)
+		extra_income = max(0, gross_pay - mapped_total)
 
 		return {
 			"basic_salary": basic_salary,
@@ -240,7 +241,8 @@ def calculate_salary_breakdowns_fallback(row, wps_format="V1 - Simple"):
 		}
 	else:
 		# V1 Format - Simple (Basic + Extra Income)
-		extra_income = max(0, flt(row.get("net_salary", 0)) - basic_salary)
+		gross_pay = flt(row.get("gross_pay", 0)) or (flt(row.get("net_salary", 0)) + flt(row.get("total_deduction", 0)))
+		extra_income = max(0, gross_pay - basic_salary)
 
 		return {
 			"basic_salary": basic_salary,
