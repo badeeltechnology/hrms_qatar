@@ -546,8 +546,6 @@ def make_journal_entry(vacation_salary):
 		"party_type": "Employee",
 		"party": doc.employee,
 		"debit_in_account_currency": flt(outstanding, 2),
-		"reference_type": "Vacation Salary",
-		"reference_name": doc.name,
 		"cost_center": doc.cost_center,
 	})
 
