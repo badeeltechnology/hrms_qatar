@@ -12,10 +12,6 @@ from hrms.hr.utils import set_employee_name, validate_active_employee
 
 
 class VacationSalary(AccountsController):
-	@property
-	def outstanding_amount(self):
-		return flt(self.vacation_salary_amount) - flt(self.paid_amount)
-
 	def validate(self):
 		set_employee_name(self)
 		validate_active_employee(self.employee)

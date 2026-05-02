@@ -185,13 +185,17 @@ extend_doctype_class = {
 	"Payroll Entry": "hrms_qatar.hrms_qatar.overrides.payroll_entry.PayrollEntryQatarMixin",
 	"Overtime Slip": "hrms_qatar.hrms_qatar.overrides.overtime_slip.OvertimeSlipQatarMixin",
 	"Full and Final Statement": "hrms_qatar.hrms_qatar.overrides.full_and_final_statement.FullAndFinalStatementQatarMixin",
+	"Payment Entry": "hrms_qatar.hrms_qatar.overrides.employee_payment_entry.PaymentEntryQatarMixin",
 }
 
 # Overriding Methods
 # ------------------------------
 
 override_whitelisted_methods = {
-	"hrms.hr.doctype.full_and_final_statement.full_and_final_statement.get_account_and_amount": "hrms_qatar.hrms_qatar.overrides.full_and_final_statement.get_account_and_amount"
+	"hrms.hr.doctype.full_and_final_statement.full_and_final_statement.get_account_and_amount": "hrms_qatar.hrms_qatar.overrides.full_and_final_statement.get_account_and_amount",
+	"hrms.overrides.employee_payment_entry.get_payment_entry_for_employee": "hrms_qatar.hrms_qatar.overrides.employee_payment_entry.get_payment_entry_for_employee",
+	"hrms.overrides.employee_payment_entry.get_payment_reference_details": "hrms_qatar.hrms_qatar.overrides.employee_payment_entry.get_payment_reference_details",
+	"erpnext.accounts.doctype.payment_entry.payment_entry.get_payment_entry": "hrms_qatar.hrms_qatar.overrides.employee_payment_entry.get_payment_entry",
 }
 #
 # each overriding function accepts a `data` argument;
