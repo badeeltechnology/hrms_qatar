@@ -512,3 +512,53 @@ class VacationSalary(AccountsController):
 		)
 
 		return gl_entry
+
+
+@frappe.whitelist()
+def make_journal_entry(vacation_salary):
+	"""Create a Journal Entry for Vacation Salary payment."""
+	doc = frappe.get_doc("Vacation Salary", vacation_salary)
+
+	if doc.docstatus != 1:
+		frappe.throw(_("Vacation Salary must be submitted"))
+
+	outstanding = flt(doc.vacation_salary_amount) - flt(doc.paid_amount)
+	if outstanding <= 0:
+		frappe.throw(_("No outstanding amount to pay"))
+
+	default_bank = frappe.db.get_value(
+		"Company", doc.company, "default_bank_account"
+	)
+
+	je = frappe.new_doc("Journal Entry")
+	je.voucher_type = "Bank Entry"
+	je.company = doc.company
+	je.posting_date = frappe.utils.nowdate()
+	je.cheque_no = doc.name
+	je.cheque_date = frappe.utils.nowdate()
+	je.user_remark = _("Payment against Vacation Salary {0} for {1}").format(
+		doc.name, doc.employee_name
+	)
+
+	# Debit: Payable Account (clear the liability)
+	je.append("accounts", {
+		"account": doc.payable_account,
+		"party_type": "Employee",
+		"party": doc.employee,
+		"debit_in_account_currency": flt(outstanding, 2),
+		"reference_type": "Vacation Salary",
+		"reference_name": doc.name,
+		"cost_center": doc.cost_center,
+	})
+
+	# Credit: Bank/Cash Account
+	je.append("accounts", {
+		"account": default_bank,
+		"credit_in_account_currency": flt(outstanding, 2),
+		"cost_center": doc.cost_center,
+	})
+
+	je.flags.ignore_permissions = True
+	je.insert()
+
+	return je.as_dict()

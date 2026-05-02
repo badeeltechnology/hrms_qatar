@@ -55,23 +55,21 @@ frappe.ui.form.on("Vacation Salary", {
 			});
 		}
 
-		// Add Create Payment Entry button for submitted documents with pay_via_payment_entry
+		// Add Create Journal Entry button for submitted documents with pay_via_payment_entry
 		if (frm.doc.docstatus === 1 && frm.doc.pay_via_payment_entry) {
 			if (frm.doc.status === "Unpaid" || flt(frm.doc.paid_amount) < flt(frm.doc.vacation_salary_amount)) {
-				frm.add_custom_button(__("Create Payment Entry"), function() {
-					frm.trigger("make_payment_entry");
+				frm.add_custom_button(__("Create Journal Entry"), function() {
+					frm.trigger("make_journal_entry");
 				}, __("Create"));
 			}
 		}
 	},
 
-	make_payment_entry(frm) {
+	make_journal_entry(frm) {
 		return frappe.call({
-			method: "hrms.overrides.employee_payment_entry.get_payment_entry_for_employee",
+			method: "hrms_qatar.hrms_qatar.doctype.vacation_salary.vacation_salary.make_journal_entry",
 			args: {
-				dt: frm.doc.doctype,
-				dn: frm.doc.name,
-				party_amount: flt(frm.doc.vacation_salary_amount - flt(frm.doc.paid_amount), 2),
+				vacation_salary: frm.doc.name,
 			},
 			callback: function(r) {
 				if (r.message) {
