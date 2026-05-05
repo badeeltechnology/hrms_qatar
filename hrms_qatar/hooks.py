@@ -149,6 +149,10 @@ doc_events = {
 		"on_submit": "hrms_qatar.hrms_qatar.overrides.salary_slip.update_vacation_salary_status",
 		"on_cancel": "hrms_qatar.hrms_qatar.overrides.salary_slip.update_vacation_salary_status",
 	},
+	"Journal Entry": {
+		"on_submit": "hrms_qatar.hrms_qatar.overrides.journal_entry.update_vacation_salary_paid_amount",
+		"on_cancel": "hrms_qatar.hrms_qatar.overrides.journal_entry.update_vacation_salary_paid_amount",
+	},
 }
 
 # Scheduled Tasks

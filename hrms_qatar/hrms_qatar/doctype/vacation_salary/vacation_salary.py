@@ -90,6 +90,10 @@ class VacationSalary(AccountsController):
 				alert=True
 			)
 
+	def before_save(self):
+		if self.amended_from and self.docstatus == 0:
+			self.paid_amount = 0
+
 	def before_submit(self):
 		if not self.vacation_salary_amount or self.vacation_salary_amount <= 0:
 			frappe.throw(_("Cannot submit with zero or negative vacation salary amount"))
@@ -165,6 +169,9 @@ class VacationSalary(AccountsController):
 			self.create_additional_salary()
 
 	def on_cancel(self):
+		if self.pay_via_payment_entry:
+			self.validate_no_submitted_journal_entry()
+
 		if self.additional_salary:
 			additional_salary_doc = frappe.get_doc("Additional Salary", self.additional_salary)
 			if additional_salary_doc.docstatus == 1:
@@ -177,6 +184,19 @@ class VacationSalary(AccountsController):
 			self.ignore_linked_doctypes = ["GL Entry", "Payment Ledger Entry", "Advance Payment Ledger Entry"]
 
 		self.set_status(update=True)
+
+	def validate_no_submitted_journal_entry(self):
+		"""Block cancellation if a submitted payment Journal Entry exists."""
+		je = frappe.db.get_value(
+			"Journal Entry",
+			{"cheque_no": self.name, "docstatus": 1},
+			"name",
+		)
+		if je:
+			frappe.throw(
+				_("Cannot cancel because payment Journal Entry {0} is still submitted. "
+				  "Please cancel it first.").format(frappe.bold(je))
+			)
 
 	@frappe.whitelist()
 	def calculate_vacation_salary(self):
@@ -531,7 +551,6 @@ def make_journal_entry(vacation_salary):
 	)
 
 	je = frappe.new_doc("Journal Entry")
-	je.voucher_type = "Bank Entry"
 	je.company = doc.company
 	je.posting_date = frappe.utils.nowdate()
 	je.cheque_no = doc.name

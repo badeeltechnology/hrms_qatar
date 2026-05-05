@@ -240,7 +240,7 @@
    "options": "currency"
   },
   {
-   "description": "vacation_days_entitled × per_day_rate",
+   "description": "vacation_days_entitled \u00d7 per_day_rate",
    "fieldname": "vacation_salary_amount",
    "fieldtype": "Currency",
    "in_list_view": 1,
@@ -299,6 +299,7 @@
    "fieldname": "paid_amount",
    "fieldtype": "Currency",
    "label": "Paid Amount",
+   "no_copy": 1,
    "options": "currency",
    "read_only": 1
   },
@@ -360,8 +361,17 @@
  ],
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
- "links": [],
- "modified": "2026-02-23 22:44:44.975758",
+ "links": [
+  {
+   "link_doctype": "Journal Entry",
+   "link_fieldname": "cheque_no"
+  },
+  {
+   "link_doctype": "Additional Salary",
+   "link_fieldname": "ref_docname"
+  }
+ ],
+ "modified": "2026-05-05 09:45:46.107692",
  "modified_by": "Administrator",
  "module": "Hrms Qatar",
  "name": "Vacation Salary",
@@ -399,6 +409,7 @@
    "write": 1
   }
  ],
+ "row_format": "Dynamic",
  "search_fields": "employee,employee_name",
  "sort_field": "creation",
  "sort_order": "DESC",
