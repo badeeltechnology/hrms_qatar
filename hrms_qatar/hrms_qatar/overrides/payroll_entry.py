@@ -378,6 +378,7 @@ class PayrollEntryQatarMixin:
 
 		return payable_amount
 
+	@frappe.whitelist()
 	def has_bank_entries(self) -> dict[str, bool]:
 		"""Override to show Make Bank Entry button until full payable amount is paid."""
 		je = frappe.qb.DocType("Journal Entry")
