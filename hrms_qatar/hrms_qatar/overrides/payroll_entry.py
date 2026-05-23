@@ -377,3 +377,68 @@ class PayrollEntryQatarMixin:
 			accounts.append(row)
 
 		return payable_amount
+
+	def has_bank_entries(self) -> dict[str, bool]:
+		"""Override to show Make Bank Entry button until full payable amount is paid."""
+		je = frappe.qb.DocType("Journal Entry")
+		jea = frappe.qb.DocType("Journal Entry Account")
+
+		bank_entries = (
+			frappe.qb.from_(je)
+			.inner_join(jea)
+			.on(je.name == jea.parent)
+			.select(je.name)
+			.where(
+				((je.voucher_type == "Bank Entry") | (je.voucher_type == "Cash Entry"))
+				& (jea.reference_name == self.name)
+				& (jea.reference_type == "Payroll Entry")
+				& (je.docstatus == 1)
+			)
+		).run(as_dict=True)
+
+		all_paid = False
+		if bank_entries:
+			all_paid = self._is_fully_paid()
+
+		return {
+			"has_bank_entries": all_paid,
+			"has_bank_entries_for_withheld_salaries": not any(
+				employee.is_salary_withheld for employee in self.employees
+			),
+		}
+
+	def _is_fully_paid(self) -> bool:
+		"""Check if the total payable amount has been fully paid via bank/cash entries."""
+		from frappe.query_builder.functions import Sum
+
+		je = frappe.qb.DocType("Journal Entry")
+		jea = frappe.qb.DocType("Journal Entry Account")
+
+		total_paid = (
+			frappe.qb.from_(je)
+			.inner_join(jea)
+			.on(je.name == jea.parent)
+			.select(Sum(jea.debit_in_account_currency))
+			.where(
+				((je.voucher_type == "Bank Entry") | (je.voucher_type == "Cash Entry"))
+				& (jea.reference_name == self.name)
+				& (jea.reference_type == "Payroll Entry")
+				& (je.docstatus == 1)
+			)
+		).run()[0][0] or 0
+
+		total_payable = (
+			frappe.qb.from_(jea)
+			.inner_join(je)
+			.on(je.name == jea.parent)
+			.select(Sum(jea.credit_in_account_currency))
+			.where(
+				(je.voucher_type == "Journal Entry")
+				& (jea.reference_name == self.name)
+				& (jea.reference_type == "Payroll Entry")
+				& (jea.account == self.payroll_payable_account)
+				& (je.docstatus == 1)
+			)
+		).run()[0][0] or 0
+
+		return flt(total_paid) >= flt(total_payable)
