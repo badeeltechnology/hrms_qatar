@@ -379,6 +379,44 @@ class PayrollEntryQatarMixin:
 		return payable_amount
 
 	@frappe.whitelist()
+	def create_accrual_jv_for_submitted_slips(self):
+		"""Create accrual Journal Entry for salary slips that were manually submitted."""
+		self.check_permission("write")
+
+		submitted_slips = frappe.get_all(
+			"Salary Slip",
+			filters={"payroll_entry": self.name, "docstatus": 1},
+			fields=["name"],
+		)
+
+		if not submitted_slips:
+			frappe.throw(_("No submitted salary slips found for this Payroll Entry."))
+
+		# Check if accrual JV already exists
+		je = frappe.qb.DocType("Journal Entry")
+		jea = frappe.qb.DocType("Journal Entry Account")
+
+		existing_jv = (
+			frappe.qb.from_(je)
+			.inner_join(jea)
+			.on(je.name == jea.parent)
+			.select(je.name)
+			.where(
+				(je.voucher_type == "Journal Entry")
+				& (jea.reference_name == self.name)
+				& (jea.reference_type == "Payroll Entry")
+				& (je.docstatus == 1)
+			)
+			.limit(1)
+		).run()
+
+		if existing_jv:
+			frappe.throw(_("Accrual Journal Entry {0} already exists for this Payroll Entry.").format(existing_jv[0][0]))
+
+		self.make_accrual_jv_entry(submitted_slips)
+		self.db_set({"salary_slips_submitted": 1, "status": "Submitted"})
+
+	@frappe.whitelist()
 	def has_bank_entries(self) -> dict[str, bool]:
 		"""Override to show Make Bank Entry button until full payable amount is paid."""
 		je = frappe.qb.DocType("Journal Entry")

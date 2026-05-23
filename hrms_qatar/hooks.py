@@ -53,7 +53,8 @@ fixtures = [
 
 # include js in doctype views
 doctype_js = {
-	"Full and Final Statement": "public/js/full_and_final_statement.js"
+	"Full and Final Statement": "public/js/full_and_final_statement.js",
+	"Payroll Entry": "public/js/payroll_entry.js",
 }
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
