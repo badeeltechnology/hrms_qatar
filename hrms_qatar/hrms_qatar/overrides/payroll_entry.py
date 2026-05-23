@@ -154,6 +154,7 @@ class PayrollEntryQatarMixin:
 			# Determine if party is required (for accrual reversal entries)
 			has_party_entries = bool(accrual_reversal_entries) or employee_wise_accounting_enabled
 
+			submit_jv = not getattr(self, "_skip_jv_submit", False)
 			self.make_journal_entry(
 				accounts,
 				currencies,
@@ -162,7 +163,7 @@ class PayrollEntryQatarMixin:
 				user_remark=_("Accrual Journal Entry for salaries from {0} to {1}").format(
 					self.start_date, self.end_date
 				),
-				submit_journal_entry=True,
+				submit_journal_entry=submit_jv,
 				submitted_salary_slips=submitted_salary_slips,
 				employee_wise_accounting_enabled=has_party_entries,
 			)
@@ -405,7 +406,7 @@ class PayrollEntryQatarMixin:
 				(je.voucher_type == "Journal Entry")
 				& (jea.reference_name == self.name)
 				& (jea.reference_type == "Payroll Entry")
-				& (je.docstatus == 1)
+				& (je.docstatus.isin([0, 1]))
 			)
 			.limit(1)
 		).run()
@@ -413,6 +414,7 @@ class PayrollEntryQatarMixin:
 		if existing_jv:
 			frappe.throw(_("Accrual Journal Entry {0} already exists for this Payroll Entry.").format(existing_jv[0][0]))
 
+		self._skip_jv_submit = True
 		self.make_accrual_jv_entry(submitted_slips)
 		self.db_set({"salary_slips_submitted": 1, "status": "Submitted"})
 
