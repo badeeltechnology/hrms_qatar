@@ -4,17 +4,22 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import add_days, date_diff, flt, getdate
+from frappe.model.workflow import get_workflow_name
+from frappe.utils import add_days, cint, date_diff, flt, formatdate, getdate, get_link_to_form
 
 from hrms.hr.doctype.leave_application.leave_application import (
 	get_leave_balance_on,
 	get_leave_details,
 	get_number_of_leave_days,
-)
-from hrms.hr.utils import set_employee_name, validate_active_employee
-from hrms.hr.doctype.leave_application.leave_application import (
 	get_leave_allocation_records,
 	is_lwp,
+)
+from hrms.hr.doctype.leave_block_list.leave_block_list import get_applicable_block_dates
+from hrms.hr.utils import (
+	get_holiday_dates_for_employee,
+	set_employee_name,
+	validate_active_employee,
+	get_leave_period,
 )
 
 
@@ -26,6 +31,15 @@ class VacationRequest(Document):
 		self.validate_leave_details()
 		self.calculate_total_days()
 		self.validate_date_continuity()
+		self.validate_balance_leaves()
+		self.validate_leave_overlap()
+		self.validate_max_days()
+		self.show_block_day_warning()
+		self.validate_block_days()
+		self.validate_salary_processed_days()
+		self.validate_attendance()
+		self.validate_applicable_after()
+		self.validate_for_self_approval()
 		self.update_leave_balances()
 		self.set_expected_rejoining_date()
 		self.set_last_rejoining_date()
@@ -35,8 +49,6 @@ class VacationRequest(Document):
 			frappe.throw(_("Only Approved or Rejected Vacation Requests can be submitted"))
 
 		if self.status == "Approved":
-			self.validate_leave_balance()
-			self.validate_overlapping_applications()
 			self.create_leave_applications()
 
 	def before_cancel(self):
@@ -60,6 +72,29 @@ class VacationRequest(Document):
 		if self.from_date and self.to_date and getdate(self.to_date) < getdate(self.from_date):
 			frappe.throw(_("To Date cannot be before From Date"))
 
+		# Restrict backdated leave application
+		if frappe.db.get_single_value("HR Settings", "restrict_backdated_leave_application"):
+			if self.from_date and getdate(self.from_date) < getdate():
+				allowed_role = frappe.db.get_single_value(
+					"HR Settings", "role_allowed_to_create_backdated_leave_application"
+				)
+				user = frappe.get_doc("User", frappe.session.user)
+				user_roles = [d.role for d in user.roles]
+				if not allowed_role:
+					frappe.throw(
+						_("Backdated Leave Application is restricted. Please set the {} in {}").format(
+							frappe.bold(_("Role Allowed to Create Backdated Leave Application")),
+							get_link_to_form("HR Settings", "HR Settings", _("HR Settings")),
+						)
+					)
+
+				if allowed_role and allowed_role not in user_roles:
+					frappe.throw(
+						_("Only users with the {0} role can create backdated leave applications").format(
+							_(allowed_role)
+						)
+					)
+
 	def validate_leave_details(self):
 		if not self.leave_details:
 			frappe.throw(_("Please add at least one leave type in Leave Details"))
@@ -74,6 +109,66 @@ class VacationRequest(Document):
 						row.idx, self.from_date, self.to_date
 					)
 				)
+
+			# Validate dates across allocation
+			if not is_lwp(row.leave_type):
+				self.validate_dates_across_allocation(row)
+				self.validate_back_dated_application(row)
+
+			# Validate optional leave
+			if frappe.db.get_value("Leave Type", row.leave_type, "is_optional_leave"):
+				self.validate_optional_leave(row)
+
+	def validate_dates_across_allocation(self, row):
+		if frappe.db.get_value("Leave Type", row.leave_type, "allow_negative"):
+			return
+
+		alloc_on_from_date = self._get_leave_allocation_record(row.leave_type, row.from_date)
+		alloc_on_to_date = self._get_leave_allocation_record(row.leave_type, row.to_date)
+
+		if not (alloc_on_from_date or alloc_on_to_date):
+			frappe.throw(
+				_("Row {0}: Application period cannot be outside leave allocation period for {1}").format(
+					row.idx, frappe.bold(row.leave_type)
+				)
+			)
+		elif alloc_on_from_date and alloc_on_to_date and alloc_on_from_date.name != alloc_on_to_date.name:
+			frappe.throw(
+				_("Row {0}: Application period cannot be across two allocation records for {1}").format(
+					row.idx, frappe.bold(row.leave_type)
+				)
+			)
+
+	def _get_leave_allocation_record(self, leave_type, date):
+		LeaveAllocation = frappe.qb.DocType("Leave Allocation")
+		allocation = (
+			frappe.qb.from_(LeaveAllocation)
+			.select(LeaveAllocation.name, LeaveAllocation.from_date, LeaveAllocation.to_date)
+			.where(
+				(LeaveAllocation.employee == self.employee)
+				& (LeaveAllocation.leave_type == leave_type)
+				& (LeaveAllocation.docstatus == 1)
+				& ((getdate(date) >= LeaveAllocation.from_date) & (getdate(date) <= LeaveAllocation.to_date))
+			)
+		).run(as_dict=True)
+
+		return allocation[0] if allocation else None
+
+	def validate_back_dated_application(self, row):
+		future_allocation = frappe.db.sql(
+			"""select name, from_date from `tabLeave Allocation`
+			where employee=%s and leave_type=%s and docstatus=1 and from_date > %s
+			and carry_forward=1""",
+			(self.employee, row.leave_type, row.to_date),
+			as_dict=1,
+		)
+
+		if future_allocation:
+			frappe.throw(
+				_(
+					"Row {0}: Leave cannot be applied/cancelled before {1}, as leave balance has already been carry-forwarded in the future leave allocation record {2}"
+				).format(row.idx, formatdate(future_allocation[0].from_date), future_allocation[0].name)
+			)
 
 	def validate_date_continuity(self):
 		if not self.leave_details:
@@ -114,43 +209,253 @@ class VacationRequest(Document):
 				get_leave_balance_on(self.employee, row.leave_type, row.from_date, to_date=row.to_date)
 			)
 
-	def validate_leave_balance(self):
+	def validate_balance_leaves(self):
 		for row in self.leave_details:
+			if flt(row.days) <= 0:
+				frappe.throw(
+					_(
+						"Row {0}: The day(s) on which you are applying for leave are holidays. You need not apply for leave."
+					).format(row.idx)
+				)
+
 			if is_lwp(row.leave_type):
 				continue
 
-			balance = get_leave_balance_on(
-				self.employee, row.leave_type, row.from_date, to_date=row.to_date
+			leave_balance = get_leave_balance_on(
+				self.employee,
+				row.leave_type,
+				row.from_date,
+				row.to_date,
+				consider_all_leaves_in_the_allocation_period=True,
+				for_consumption=True,
 			)
-			if flt(row.days) > flt(balance):
-				frappe.throw(
-					_("Row {0}: Insufficient leave balance for {1}. Available: {2}, Required: {3}").format(
-						row.idx, row.leave_type, balance, row.days
-					)
-				)
+			leave_balance_for_consumption = flt(leave_balance.get("leave_balance_for_consumption"))
 
-	def validate_overlapping_applications(self):
+			if self.status != "Rejected" and (
+				leave_balance_for_consumption < flt(row.days) or not leave_balance_for_consumption
+			):
+				if frappe.db.get_value("Leave Type", row.leave_type, "allow_negative"):
+					frappe.msgprint(
+						_("Row {0}: Warning: Insufficient leave balance for Leave Type {1}.").format(
+							row.idx, frappe.bold(row.leave_type)
+						),
+						title=_("Warning"),
+						indicator="orange",
+					)
+				else:
+					frappe.throw(
+						_("Row {0}: Insufficient leave balance for Leave Type {1}").format(
+							row.idx, frappe.bold(row.leave_type)
+						),
+						title=_("Insufficient Balance"),
+					)
+
+	def validate_leave_overlap(self):
 		for row in self.leave_details:
 			overlapping = frappe.db.sql(
 				"""
-				SELECT name, from_date, to_date
+				SELECT name, leave_type, from_date, to_date
 				FROM `tabLeave Application`
 				WHERE employee = %s
 					AND docstatus < 2
 					AND status IN ('Open', 'Approved')
-					AND (from_date BETWEEN %s AND %s OR to_date BETWEEN %s AND %s
-						OR %s BETWEEN from_date AND to_date)
+					AND to_date >= %s AND from_date <= %s
 				""",
-				(self.employee, row.from_date, row.to_date, row.from_date, row.to_date, row.from_date),
+				(self.employee, row.from_date, row.to_date),
 				as_dict=True,
 			)
 
 			if overlapping:
+				form_link = get_link_to_form("Leave Application", overlapping[0].name)
 				frappe.throw(
-					_("Row {0}: Leave Application {1} already exists for overlapping dates").format(
-						row.idx, overlapping[0].name
+					_("Row {0}: Employee {1} has already applied for {2} between {3} and {4} : {5}").format(
+						row.idx,
+						self.employee,
+						overlapping[0].leave_type,
+						formatdate(overlapping[0].from_date),
+						formatdate(overlapping[0].to_date),
+						form_link,
 					)
 				)
+
+			# Also check overlapping Vacation Requests
+			overlapping_vacation = frappe.db.sql(
+				"""
+				SELECT vr.name
+				FROM `tabVacation Request` vr
+				INNER JOIN `tabVacation Leave Detail` vld ON vld.parent = vr.name
+				WHERE vr.employee = %s
+					AND vr.docstatus < 2
+					AND vr.status IN ('Open', 'Approved')
+					AND vr.name != %s
+					AND vld.to_date >= %s AND vld.from_date <= %s
+				""",
+				(self.employee, self.name or "New Vacation Request", row.from_date, row.to_date),
+				as_dict=True,
+			)
+
+			if overlapping_vacation:
+				form_link = get_link_to_form("Vacation Request", overlapping_vacation[0].name)
+				frappe.throw(
+					_("Row {0}: Vacation Request {1} already exists for overlapping dates").format(
+						row.idx, form_link
+					)
+				)
+
+	def validate_max_days(self):
+		for row in self.leave_details:
+			max_days = frappe.db.get_value("Leave Type", row.leave_type, "max_continuous_days_allowed")
+			if not max_days:
+				continue
+
+			if flt(row.days) > cint(max_days):
+				frappe.throw(
+					_("Row {0}: Leave of type {1} cannot be longer than {2} days.").format(
+						row.idx, get_link_to_form("Leave Type", row.leave_type), max_days
+					),
+					title=_("Maximum Continuous Leaves Exceeded"),
+				)
+
+	def show_block_day_warning(self):
+		for row in self.leave_details:
+			block_dates = get_applicable_block_dates(
+				row.from_date,
+				row.to_date,
+				self.employee,
+				self.company,
+				all_lists=True,
+				leave_type=row.leave_type,
+			)
+
+			if block_dates:
+				frappe.msgprint(
+					_("Row {0}: Warning: Leave application contains following block dates").format(row.idx)
+					+ ":"
+				)
+				for d in block_dates:
+					frappe.msgprint(formatdate(d.block_date) + ": " + d.reason)
+
+	def validate_block_days(self):
+		for row in self.leave_details:
+			block_dates = get_applicable_block_dates(
+				row.from_date, row.to_date, self.employee, self.company, leave_type=row.leave_type
+			)
+
+			if block_dates and self.status == "Approved":
+				frappe.throw(
+					_("Row {0}: You are not authorized to approve leaves on Block Dates for {1}").format(
+						row.idx, frappe.bold(row.leave_type)
+					)
+				)
+
+	def validate_salary_processed_days(self):
+		for row in self.leave_details:
+			if not frappe.db.get_value("Leave Type", row.leave_type, "is_lwp"):
+				continue
+
+			last_processed_pay_slip = frappe.db.sql(
+				"""
+				select start_date, end_date from `tabSalary Slip`
+				where docstatus = 1 and employee = %s
+				and ((%s between start_date and end_date) or (%s between start_date and end_date))
+				order by creation desc limit 1
+			""",
+				(self.employee, row.to_date, row.from_date),
+			)
+
+			if last_processed_pay_slip:
+				frappe.throw(
+					_(
+						"Row {0}: Salary already processed for period between {1} and {2}, Leave application period cannot be between this date range."
+					).format(
+						row.idx,
+						formatdate(last_processed_pay_slip[0][0]),
+						formatdate(last_processed_pay_slip[0][1]),
+					)
+				)
+
+	def validate_attendance(self):
+		for row in self.leave_details:
+			attendance_dates = frappe.get_all(
+				"Attendance",
+				filters=[
+					["employee", "=", self.employee],
+					["attendance_date", "between", [row.from_date, row.to_date]],
+					["status", "in", ["Present", "Work From Home"]],
+					["docstatus", "=", 1],
+					["half_day_status", "!=", "Absent"],
+				],
+				fields=["name", "attendance_date"],
+				order_by="attendance_date",
+			)
+			if attendance_dates:
+				frappe.throw(
+					_(
+						"Row {0}: Attendance for employee {1} is already marked for the following dates: {2}"
+					).format(
+						row.idx,
+						self.employee,
+						(
+							"<br><ul><li>"
+							+ "</li><li>".join(
+								get_link_to_form(
+									"Attendance", a.name, label=formatdate(a.attendance_date)
+								)
+								for a in attendance_dates
+							)
+							+ "</li></ul>"
+						),
+					)
+				)
+
+	def validate_optional_leave(self, row):
+		leave_period = get_leave_period(row.from_date, row.to_date, self.company)
+		if not leave_period:
+			frappe.throw(_("Row {0}: Cannot find active Leave Period").format(row.idx))
+		optional_holiday_list = frappe.db.get_value(
+			"Leave Period", leave_period[0]["name"], "optional_holiday_list"
+		)
+		if not optional_holiday_list:
+			frappe.throw(
+				_("Row {0}: Optional Holiday List not set for leave period {1}").format(
+					row.idx, leave_period[0]["name"]
+				)
+			)
+		day = getdate(row.from_date)
+		while day <= getdate(row.to_date):
+			if not frappe.db.exists(
+				{"doctype": "Holiday", "parent": optional_holiday_list, "holiday_date": day}
+			):
+				frappe.throw(
+					_("Row {0}: {1} is not in Optional Holiday List").format(row.idx, formatdate(day))
+				)
+			day = add_days(day, 1)
+
+	def validate_applicable_after(self):
+		for row in self.leave_details:
+			leave_type = frappe.get_doc("Leave Type", row.leave_type)
+			if leave_type.applicable_after > 0:
+				date_of_joining = frappe.db.get_value("Employee", self.employee, "date_of_joining")
+				number_of_days = date_diff(getdate(row.from_date), date_of_joining)
+				if number_of_days >= 0 and number_of_days < leave_type.applicable_after:
+					frappe.throw(
+						_("Row {0}: {1} applicable after {2} calendar days from date of joining").format(
+							row.idx, row.leave_type, leave_type.applicable_after
+						)
+					)
+
+	def validate_for_self_approval(self):
+		self_leave_approval_not_allowed = frappe.db.get_single_value(
+			"HR Settings", "prevent_self_leave_approval"
+		)
+		employee_user = frappe.db.get_value("Employee", self.employee, "user_id")
+		if (
+			self_leave_approval_not_allowed
+			and employee_user == frappe.session.user
+			and not get_workflow_name("Vacation Request")
+			and self.status == "Approved"
+		):
+			frappe.throw(_("Self-approval for leaves is not allowed"))
 
 	def create_leave_applications(self):
 		for row in self.leave_details:
