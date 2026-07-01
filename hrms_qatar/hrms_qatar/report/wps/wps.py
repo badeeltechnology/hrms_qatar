@@ -66,6 +66,8 @@ def get_data(filters):
 		query = query.where(ss.department == filters.get("department"))
 	if filters.get("bank"):
 		query = query.where(emp.bank == filters.get("bank"))
+	if filters.get("branch"):
+		query = query.where(emp.branch == filters.get("branch"))
 	if filters.get("salary_mode"):
 		query = query.where(emp.salary_mode == filters.get("salary_mode"))
 
