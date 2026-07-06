@@ -498,18 +498,14 @@ def get_payment_status(payroll_entries):
 	je = frappe.qb.DocType("Journal Entry")
 	jea = frappe.qb.DocType("Journal Entry Account")
 
-	paid = (
-		frappe.qb.from_(jea)
-		.inner_join(je)
-		.on(je.name == jea.parent)
-		.select(jea.reference_name)
-		.distinct()
-		.where(
-			((je.voucher_type == "Bank Entry") | (je.voucher_type == "Cash Entry"))
-			& (jea.reference_type == "Payroll Entry")
-			& (jea.reference_name.isin(payroll_entries))
-			& (je.docstatus == 1)
-		)
-	).run(pluck="reference_name")
+	paid = frappe.db.sql("""
+		SELECT DISTINCT jea.reference_name
+		FROM `tabJournal Entry Account` jea
+		INNER JOIN `tabJournal Entry` je ON je.name = jea.parent
+		WHERE (je.voucher_type = 'Bank Entry' OR je.voucher_type = 'Cash Entry')
+			AND jea.reference_type = 'Payroll Entry'
+			AND jea.reference_name IN %s
+			AND je.docstatus = 1
+	""", [payroll_entries], pluck="reference_name")
 
 	return paid
