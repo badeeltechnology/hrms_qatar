@@ -483,3 +483,33 @@ class PayrollEntryQatarMixin:
 		).run()[0][0] or 0
 
 		return flt(total_paid) >= flt(total_payable)
+
+
+@frappe.whitelist()
+def get_payment_status(payroll_entries):
+	"""Return list of Payroll Entry names that have submitted bank/cash entries."""
+	if isinstance(payroll_entries, str):
+		import json
+		payroll_entries = json.loads(payroll_entries)
+
+	if not payroll_entries:
+		return []
+
+	je = frappe.qb.DocType("Journal Entry")
+	jea = frappe.qb.DocType("Journal Entry Account")
+
+	paid = (
+		frappe.qb.from_(jea)
+		.inner_join(je)
+		.on(je.name == jea.parent)
+		.select(jea.reference_name)
+		.distinct()
+		.where(
+			((je.voucher_type == "Bank Entry") | (je.voucher_type == "Cash Entry"))
+			& (jea.reference_type == "Payroll Entry")
+			& (jea.reference_name.isin(payroll_entries))
+			& (je.docstatus == 1)
+		)
+	).run(pluck="reference_name")
+
+	return paid
