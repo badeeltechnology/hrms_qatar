@@ -191,6 +191,7 @@ extend_doctype_class = {
 	"Overtime Slip": "hrms_qatar.hrms_qatar.overrides.overtime_slip.OvertimeSlipQatarMixin",
 	"Full and Final Statement": "hrms_qatar.hrms_qatar.overrides.full_and_final_statement.FullAndFinalStatementQatarMixin",
 	"Gratuity": "hrms_qatar.hrms_qatar.overrides.gratuity.GratuityQatarMixin",
+	"Salary Structure Assignment": "hrms_qatar.hrms_qatar.overrides.salary_structure_assignment.SalaryStructureAssignmentQatarMixin",
 }
 
 # Overriding Methods
