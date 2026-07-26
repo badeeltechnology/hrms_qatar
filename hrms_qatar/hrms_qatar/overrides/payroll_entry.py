@@ -42,6 +42,7 @@ class PayrollEntryQatarMixin:
 		regular_earning_entries = {}
 		regular_deduction_entries = {}
 		accrual_reversal_entries = []  # List of {employee, account, amount, cost_center, component_type}
+		advance_deduction_entries = []  # List of {employee, account, amount, cost_center, reference_type, reference_name}
 		employee_payable_amounts = {}  # employee -> {earnings, deductions}
 
 		for item in salary_components:
@@ -67,7 +68,20 @@ class PayrollEntryQatarMixin:
 			amount = flt(item["amount"])
 			component_type = item["parentfield"]  # "earnings" or "deductions"
 
-			if is_accrual_reversal:
+			# Check if this deduction is linked to an Employee Advance
+			employee_advance = self._get_advance_deduction(component_type, item)
+
+			if employee_advance:
+				# Track advance deductions separately so JE rows get proper references
+				advance_deduction_entries.append({
+					"employee": employee,
+					"account": account,
+					"amount": amount,
+					"cost_center": cost_center,
+					"reference_type": "Employee Advance",
+					"reference_name": employee_advance,
+				})
+			elif is_accrual_reversal:
 				# Track separately for employee-wise processing with party
 				accrual_reversal_entries.append({
 					"employee": employee,
@@ -130,6 +144,19 @@ class PayrollEntryQatarMixin:
 					party=entry["employee"]
 				)
 
+		# Add advance deduction entries (with Employee Advance reference + is_advance)
+		for entry in advance_deduction_entries:
+			if entry["amount"] > 0:
+				payable_amount = self._add_accounting_entry(
+					accounts, entry["account"], entry["cost_center"], entry["amount"],
+					currencies, company_currency, payable_amount,
+					accounting_dimensions, precision, "credit",
+					party=entry["employee"],
+					reference_type="Employee Advance",
+					reference_name=entry["reference_name"],
+					is_advance="Yes",
+				)
+
 		# Add payroll payable entries
 		if employee_wise_accounting_enabled:
 			for employee, amounts in employee_payable_amounts.items():
@@ -152,7 +179,7 @@ class PayrollEntryQatarMixin:
 		# Create journal entry
 		if accounts:
 			# Determine if party is required (for accrual reversal entries)
-			has_party_entries = bool(accrual_reversal_entries) or employee_wise_accounting_enabled
+			has_party_entries = bool(accrual_reversal_entries) or bool(advance_deduction_entries) or employee_wise_accounting_enabled
 
 			submit_jv = not getattr(self, "_skip_jv_submit", False)
 			self.make_journal_entry(
@@ -167,6 +194,18 @@ class PayrollEntryQatarMixin:
 				submitted_salary_slips=submitted_salary_slips,
 				employee_wise_accounting_enabled=has_party_entries,
 			)
+
+	def _get_advance_deduction(self, component_type, item):
+		"""Check if a deduction is linked to an Employee Advance via Additional Salary."""
+		if component_type == "deductions" and item.get("additional_salary"):
+			ref_doctype, ref_docname = frappe.db.get_value(
+				"Additional Salary",
+				item["additional_salary"],
+				["ref_doctype", "ref_docname"],
+			)
+			if ref_doctype == "Employee Advance":
+				return ref_docname
+		return None
 
 	def _get_salary_component_account_with_conditions(
 		self, salary_component, employee=None, department=None, designation=None
@@ -280,6 +319,7 @@ class PayrollEntryQatarMixin:
 				ssd.salary_component,
 				ssd.amount,
 				ssd.parentfield,
+				ssd.additional_salary,
 				ss.salary_structure,
 				ss.employee,
 			)
@@ -340,7 +380,7 @@ class PayrollEntryQatarMixin:
 		self, accounts, account, cost_center, amount,
 		currencies, company_currency, payable_amount,
 		accounting_dimensions, precision, entry_type,
-		party=None
+		party=None, reference_type=None, reference_name=None, is_advance=None,
 	):
 		"""Add an accounting entry to the accounts list."""
 		exchange_rate, amt = self.get_amount_and_exchange_rate_for_journal_entry(
@@ -368,6 +408,13 @@ class PayrollEntryQatarMixin:
 		if party:
 			row["party_type"] = "Employee"
 			row["party"] = party
+
+		if reference_type and reference_name:
+			row["reference_type"] = reference_type
+			row["reference_name"] = reference_name
+
+		if is_advance:
+			row["is_advance"] = is_advance
 
 		# Add accounting dimensions
 		for dimension in accounting_dimensions:
