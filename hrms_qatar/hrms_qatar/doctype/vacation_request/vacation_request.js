@@ -19,7 +19,7 @@ frappe.ui.form.on("Vacation Request", {
 
 	refresh(frm) {
 		frm.trigger("set_employee");
-		if (frm.doc.docstatus === 0 && frm.doc.employee) {
+		if (frm.doc.employee) {
 			frm.trigger("make_dashboard");
 		}
 		if (frm.doc.docstatus === 0) {
