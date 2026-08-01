@@ -1,6 +1,9 @@
 # Copyright (c) 2026, Badeel Technology and contributors
 # For license information, please see license.txt
 
+import frappe
+from frappe import _
+
 
 class OvertimeSlipQatarMixin:
 	"""
@@ -23,6 +26,12 @@ class OvertimeSlipQatarMixin:
 
 		if not hasattr(self, "_cached_salary_slip"):
 			salary_structure = get_assigned_salary_structure(self.employee, self.start_date)
+			if not salary_structure:
+				frappe.throw(
+					_("No active Salary Structure Assignment found for Employee {0} on {1}").format(
+						self.employee, self.start_date
+					)
+				)
 			self._cached_salary_slip = self._make_salary_slip(salary_structure)
 
 		if not components or not hasattr(self, "_cached_salary_slip"):
