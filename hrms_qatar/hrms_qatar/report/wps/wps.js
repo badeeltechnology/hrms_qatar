@@ -70,6 +70,22 @@ frappe.query_reports["WPS"] = {
 			label: __("Salary Mode"),
 			fieldtype: "Select",
 			options: "\nBank\nCash\nCheque"
+		},
+		{
+			fieldname: "payroll_entry",
+			label: __("Payroll Entry"),
+			fieldtype: "MultiSelectList",
+			get_data: function(txt) {
+				const filters = {
+					docstatus: 1,
+					company: frappe.query_report.get_filter_value("company")
+				};
+				const from_date = frappe.query_report.get_filter_value("from_date");
+				const to_date = frappe.query_report.get_filter_value("to_date");
+				if (from_date) filters.start_date = [">=", from_date];
+				if (to_date) filters.end_date = ["<=", to_date];
+				return frappe.db.get_link_options("Payroll Entry", txt, filters);
+			}
 		}
 	]
 };

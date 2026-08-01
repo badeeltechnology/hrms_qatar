@@ -70,6 +70,11 @@ def get_data(filters):
 		query = query.where(emp.branch == filters.get("branch"))
 	if filters.get("salary_mode"):
 		query = query.where(emp.salary_mode == filters.get("salary_mode"))
+	if filters.get("payroll_entry"):
+		payroll_entries = filters.get("payroll_entry")
+		if isinstance(payroll_entries, str):
+			payroll_entries = [payroll_entries]
+		query = query.where(ss.payroll_entry.isin(payroll_entries))
 
 	records = query.run(as_dict=True)
 
