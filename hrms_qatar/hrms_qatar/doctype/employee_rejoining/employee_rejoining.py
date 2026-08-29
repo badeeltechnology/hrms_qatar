@@ -246,9 +246,7 @@ class EmployeeRejoining(Document):
 		if self.days_late <= 0:
 			return
 
-		leave_approver = frappe.db.get_value("Vacation Request", self.vacation_request, "leave_approver")
-		if not leave_approver:
-			leave_approver = frappe.db.get_value("Employee", self.employee, "leave_approver")
+		leave_approver = frappe.db.get_value("Employee", self.employee, "leave_approver")
 
 		leave = frappe.new_doc("Leave Application")
 		leave.employee = self.employee
