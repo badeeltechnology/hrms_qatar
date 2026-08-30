@@ -5,6 +5,8 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "custom_approval_section",
+  "enable_custom_approval",
   "vacation_salary_section",
   "vacation_salary_component",
   "days_in_year",
@@ -18,6 +20,18 @@
   "document_validity_report_items"
  ],
  "fields": [
+  {
+   "fieldname": "custom_approval_section",
+   "fieldtype": "Section Break",
+   "label": "Custom Approval System"
+  },
+  {
+   "default": "0",
+   "description": "Enable the custom approval system for HR documents. When enabled, configured documents will use the Approval Flow instead of Frappe Workflow.",
+   "fieldname": "enable_custom_approval",
+   "fieldtype": "Check",
+   "label": "Enable Custom Approval"
+  },
   {
    "fieldname": "vacation_salary_section",
    "fieldtype": "Section Break",

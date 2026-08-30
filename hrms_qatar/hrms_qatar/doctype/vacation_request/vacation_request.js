@@ -26,6 +26,11 @@ frappe.ui.form.on("Vacation Request", {
 			frm.add_custom_button(__("Refresh Document Status"), () => frm.trigger("fetch_document_expiry_status"));
 		}
 		frm.trigger("show_document_expiry_warning");
+
+		// Custom approval UI
+		if (window.ApprovalUI) {
+			ApprovalUI.on_refresh(frm);
+		}
 	},
 
 	make_dashboard(frm) {

@@ -35,7 +35,7 @@ fixtures = [
 
 # include js, css files in header of desk.html
 # app_include_css = "/assets/hrms_qatar/css/hrms_qatar.css"
-# app_include_js = "/assets/hrms_qatar/js/hrms_qatar.js"
+app_include_js = "/assets/hrms_qatar/js/approval_ui.js"
 
 # include js, css files in header of web template
 # web_include_css = "/assets/hrms_qatar/css/hrms_qatar.css"
@@ -55,6 +55,7 @@ fixtures = [
 doctype_js = {
 	"Full and Final Statement": "public/js/full_and_final_statement.js",
 	"Payroll Entry": "public/js/payroll_entry.js",
+	"Employee": "public/js/employee.js",
 }
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
@@ -132,13 +133,13 @@ doctype_js = {
 # -----------
 # Permissions evaluated in scripted ways
 
-# permission_query_conditions = {
-# 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
-# }
-#
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
+permission_query_conditions = {
+	"Workflow Action": "hrms_qatar.hrms_qatar.approval_utils.workflow_action_permission_query",
+}
+
+has_permission = {
+	"Workflow Action": "hrms_qatar.hrms_qatar.approval_utils.workflow_action_has_permission",
+}
 
 # Document Events
 # ---------------
