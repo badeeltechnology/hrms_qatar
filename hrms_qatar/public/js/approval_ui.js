@@ -50,7 +50,7 @@ window.ApprovalUI = {
 			const active = row.status === "Pending" && row.level === data.current_level;
 			const st = active ? "Active" : (row.status === "Skipped" ? "Skipped" : row.status);
 			const c = C[st] || C.Pending;
-			const dt = row.action_date ? frappe.datetime.prettyDate(row.action_date) : "";
+			const dt = row.action_date ? frappe.datetime.str_to_user(row.action_date) : "";
 			const tip = [row.approver_name, __(st), dt, row.remarks].filter(Boolean).join(" \u2014 ");
 
 			h += `<div style="text-align:center;min-width:80px;" title="${frappe.utils.escape_html(tip)}">
