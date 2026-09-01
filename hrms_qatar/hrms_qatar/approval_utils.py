@@ -19,6 +19,36 @@ def check_custom_approval_enabled():
 	return is_custom_approval_enabled()
 
 
+def validate_approval_before_submit(doc, method):
+	"""Block direct submission if custom approval is required but not completed."""
+	if not is_custom_approval_enabled():
+		return
+
+	if not is_approval_applicable(doc.doctype):
+		return
+
+	if not doc.get("employee"):
+		return
+
+	# Check if employee has an approval flow assigned
+	flow = get_approval_flow_for_employee(doc.employee, doc.doctype)
+	if not flow:
+		return
+
+	# Check if there's an approved DAR for this document
+	approved = frappe.db.exists("Document Approval Request", {
+		"reference_doctype": doc.doctype,
+		"reference_name": doc.name,
+		"status": "Approved",
+	})
+
+	if not approved:
+		frappe.throw(
+			_("This document must be approved through the Approval Flow before submission. Please use 'Submit for Approval' button."),
+			title=_("Approval Required"),
+		)
+
+
 def is_approval_applicable(doctype):
 	"""Check if custom approval is enabled and applicable for this document type."""
 	if not is_custom_approval_enabled():
