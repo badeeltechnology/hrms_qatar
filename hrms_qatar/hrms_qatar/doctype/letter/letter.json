@@ -8,28 +8,120 @@
   "field_order": [
     "section_break_letter",
     "naming_series",
-    "recipient_type",
-    "recipient",
-    "recipient_name",
-    "recipient_address",
-    "address_display",
-    "column_break_pmit",
+    "employee",
+    "employee_name",
+    "designation",
+    "department",
+    "column_break_main",
     "letter_type",
     "date",
     "company",
-    "company_address",
-    "company_address_display",
+    "status",
     "amended_from",
-    "letter_details_section",
+    "section_request",
+    "address_to",
+    "purpose",
+    "column_break_request",
+    "no_of_copies",
+    "remarks",
+    "section_letter_content",
     "letter_template",
     "subject",
     "content",
-    "printing_settings_section",
+    "section_data_preview",
+    "data_preview_html",
+    "section_print",
     "letter_head",
-    "column_break_ksdg",
+    "column_break_print",
     "language"
   ],
   "fields": [
+    {
+      "fieldname": "section_break_letter",
+      "fieldtype": "Section Break"
+    },
+    {
+      "fieldname": "naming_series",
+      "fieldtype": "Select",
+      "label": "Series",
+      "no_copy": 1,
+      "options": "HR-LTR-.YYYY.-",
+      "print_hide": 1,
+      "reqd": 1,
+      "set_only_once": 1
+    },
+    {
+      "fieldname": "employee",
+      "fieldtype": "Link",
+      "in_list_view": 1,
+      "in_standard_filter": 1,
+      "label": "Employee",
+      "options": "Employee",
+      "reqd": 1,
+      "search_index": 1
+    },
+    {
+      "fetch_from": "employee.employee_name",
+      "fieldname": "employee_name",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "label": "Employee Name",
+      "read_only": 1
+    },
+    {
+      "fetch_from": "employee.designation",
+      "fieldname": "designation",
+      "fieldtype": "Data",
+      "label": "Designation",
+      "read_only": 1
+    },
+    {
+      "fetch_from": "employee.department",
+      "fieldname": "department",
+      "fieldtype": "Link",
+      "label": "Department",
+      "options": "Department",
+      "read_only": 1
+    },
+    {
+      "fieldname": "column_break_main",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "letter_type",
+      "fieldtype": "Link",
+      "in_list_view": 1,
+      "in_standard_filter": 1,
+      "label": "Letter Type",
+      "options": "Letter Type",
+      "reqd": 1
+    },
+    {
+      "default": "Today",
+      "fieldname": "date",
+      "fieldtype": "Date",
+      "label": "Date",
+      "reqd": 1
+    },
+    {
+      "fetch_from": "employee.company",
+      "fieldname": "company",
+      "fieldtype": "Link",
+      "label": "Company",
+      "options": "Company",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "default": "Draft",
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "in_list_view": 1,
+      "in_standard_filter": 1,
+      "label": "Status",
+      "options": "Draft\nRequested\nIn Progress\nReady\nDelivered\nRejected",
+      "reqd": 1
+    },
     {
       "fieldname": "amended_from",
       "fieldtype": "Link",
@@ -41,96 +133,40 @@
       "search_index": 1
     },
     {
-      "fieldname": "recipient_type",
-      "fieldtype": "Select",
-      "in_filter": 1,
-      "in_list_view": 1,
-      "label": "Recipient Type",
-      "options": "Customer\nSupplier\nEmployee\nShareholder\nContact",
-      "reqd": 1
+      "fieldname": "section_request",
+      "fieldtype": "Section Break",
+      "label": "Request Details"
     },
     {
-      "fieldname": "recipient_address",
-      "fieldtype": "Link",
-      "label": "Recipient Address",
-      "options": "Address"
+      "fieldname": "address_to",
+      "fieldtype": "Data",
+      "label": "Address To",
+      "description": "Who should the letter be addressed to (e.g., Embassy, Bank name, School name)"
     },
     {
-      "fieldname": "column_break_pmit",
+      "fieldname": "purpose",
+      "fieldtype": "Small Text",
+      "label": "Purpose"
+    },
+    {
+      "fieldname": "column_break_request",
       "fieldtype": "Column Break"
     },
     {
-      "fieldname": "recipient",
-      "fieldtype": "Dynamic Link",
-      "in_filter": 1,
-      "in_list_view": 1,
-      "label": "Recipient",
-      "options": "recipient_type",
-      "reqd": 1
+      "default": "1",
+      "fieldname": "no_of_copies",
+      "fieldtype": "Int",
+      "label": "No. of Copies"
     },
     {
-      "fieldname": "recipient_name",
-      "fieldtype": "Data",
-      "label": "Recipient Name",
-      "read_only": 1
+      "fieldname": "remarks",
+      "fieldtype": "Small Text",
+      "label": "Notes / Remarks"
     },
     {
-      "fieldname": "address_display",
-      "fieldtype": "Text Editor",
-      "label": "Recipient Address Details",
-      "read_only": 1
-    },
-    {
-      "fieldname": "company",
-      "fieldtype": "Link",
-      "in_list_view": 1,
-      "label": "Company",
-      "options": "Company",
-      "reqd": 1
-    },
-    {
-      "fieldname": "naming_series",
-      "fieldtype": "Select",
-      "label": "Series",
-      "no_copy": 1,
-      "options": "L-.YY.-",
-      "print_hide": 1,
-      "reqd": 1,
-      "set_only_once": 1
-    },
-    {
-      "fieldname": "company_address",
-      "fieldtype": "Link",
-      "label": "Company Address",
-      "options": "Address"
-    },
-    {
-      "fieldname": "company_address_display",
-      "fieldtype": "Text Editor",
-      "label": "Company Address Details",
-      "read_only": 1
-    },
-    {
-      "fieldname": "letter_type",
-      "fieldtype": "Link",
-      "in_filter": 1,
-      "in_list_view": 1,
-      "label": "Letter Type",
-      "options": "Letter Type",
-      "reqd": 1
-    },
-    {
-      "default": "Today",
-      "fieldname": "date",
-      "fieldtype": "Date",
-      "in_list_view": 1,
-      "label": "Date",
-      "reqd": 1
-    },
-    {
-      "fieldname": "letter_details_section",
+      "fieldname": "section_letter_content",
       "fieldtype": "Section Break",
-      "label": "Letter Details"
+      "label": "Letter Content"
     },
     {
       "fieldname": "letter_template",
@@ -150,14 +186,22 @@
       "label": "Content"
     },
     {
-      "fieldname": "section_break_letter",
-      "fieldtype": "Section Break"
+      "collapsible": 1,
+      "depends_on": "eval:doc.employee",
+      "fieldname": "section_data_preview",
+      "fieldtype": "Section Break",
+      "label": "Available Template Variables"
+    },
+    {
+      "fieldname": "data_preview_html",
+      "fieldtype": "HTML",
+      "label": "Data Preview"
     },
     {
       "collapsible": 1,
-      "fieldname": "printing_settings_section",
+      "fieldname": "section_print",
       "fieldtype": "Section Break",
-      "label": "Printing Settings"
+      "label": "Print Settings"
     },
     {
       "allow_on_submit": 1,
@@ -168,7 +212,7 @@
       "print_hide": 1
     },
     {
-      "fieldname": "column_break_ksdg",
+      "fieldname": "column_break_print",
       "fieldtype": "Column Break"
     },
     {
@@ -178,7 +222,6 @@
       "print_hide": 1
     }
   ],
-  "grid_page_length": 50,
   "index_web_pages_for_search": 1,
   "is_submittable": 1,
   "links": [],
@@ -218,7 +261,6 @@
     {
       "create": 1,
       "email": 1,
-      "export": 1,
       "print": 1,
       "read": 1,
       "report": 1,
@@ -226,11 +268,21 @@
       "share": 1,
       "submit": 1,
       "write": 1
+    },
+    {
+      "create": 1,
+      "email": 1,
+      "print": 1,
+      "read": 1,
+      "role": "Employee",
+      "share": 1,
+      "write": 1
     }
   ],
-  "row_format": "Dynamic",
-  "rows_threshold_for_grid_search": 20,
+  "search_fields": "employee_name, letter_type, status",
   "sort_field": "creation",
   "sort_order": "DESC",
-  "states": []
+  "states": [],
+  "title_field": "employee_name",
+  "track_changes": 1
 }

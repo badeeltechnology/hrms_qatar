@@ -27,11 +27,12 @@ def validate_approval_before_submit(doc, method):
 	if not is_approval_applicable(doc.doctype):
 		return
 
-	if not doc.get("employee"):
+	employee = doc.get("employee") if doc.meta.has_field("employee") else getattr(doc, "employee", None)
+	if not employee:
 		return
 
 	# Check if employee has an approval flow assigned
-	flow = get_approval_flow_for_employee(doc.employee, doc.doctype)
+	flow = get_approval_flow_for_employee(employee, doc.doctype)
 	if not flow:
 		return
 
@@ -115,7 +116,7 @@ def submit_for_approval(reference_doctype, reference_name):
 	if existing:
 		frappe.throw(_("This document is already submitted for approval"))
 
-	employee = doc.get("employee")
+	employee = doc.get("employee") if doc.meta.has_field("employee") else getattr(doc, "employee", None)
 	if not employee:
 		frappe.throw(_("Document must have an employee field"))
 

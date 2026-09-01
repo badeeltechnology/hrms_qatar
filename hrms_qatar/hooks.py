@@ -159,6 +159,9 @@ doc_events = {
 	"Vacation Request": {
 		"before_submit": "hrms_qatar.hrms_qatar.approval_utils.validate_approval_before_submit",
 	},
+	"Letter": {
+		"before_submit": "hrms_qatar.hrms_qatar.approval_utils.validate_approval_before_submit",
+	},
 	# Add more doctypes here when enabling approval for them, e.g.:
 	# "Employee Rejoining": {
 	# 	"before_submit": "hrms_qatar.hrms_qatar.approval_utils.validate_approval_before_submit",

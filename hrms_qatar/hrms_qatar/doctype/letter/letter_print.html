@@ -1,0 +1,198 @@
+{%- macro add_header(page_num, max_pages, doc, letter_head, no_letterhead, footer, print_settings=None) -%}
+	{% if letter_head and not no_letterhead %}
+		<div class="letter-head">{{ letter_head }}</div>
+	{% endif %}
+{%- endmacro -%}
+
+{% set qr_data = doc.name + " | " + (doc.employee_name or "") + " | " + (doc.letter_type or "") + " | " + (doc.get_formatted("date") or "") + " | " + (doc.company or "") %}
+
+<style>
+	.print-letter {
+		font-family: 'Segoe UI', Arial, sans-serif;
+		font-size: 11pt;
+		line-height: 1.7;
+		color: #1a1a1a;
+		max-width: 800px;
+		margin: 0 auto;
+	}
+
+	.print-letter .letter-ref {
+		font-size: 9pt;
+		color: #666;
+		margin-bottom: 5px;
+	}
+
+	.print-letter .letter-date {
+		text-align: right;
+		margin-bottom: 20px;
+		font-size: 11pt;
+	}
+
+	.print-letter .letter-to {
+		margin-bottom: 25px;
+	}
+
+	.print-letter .letter-subject {
+		margin-bottom: 20px;
+		font-weight: 700;
+		text-decoration: underline;
+		text-align: center;
+		font-size: 12pt;
+	}
+
+	.print-letter .letter-body {
+		text-align: justify;
+		margin-bottom: 30px;
+	}
+
+	.print-letter .letter-body p {
+		margin-bottom: 10px;
+	}
+
+	.print-letter .letter-body table {
+		width: 100%;
+		border-collapse: collapse;
+		margin: 15px 0;
+	}
+
+	.print-letter .letter-body table td,
+	.print-letter .letter-body table th {
+		border: 1px solid #ccc;
+		padding: 6px 10px;
+		font-size: 10pt;
+	}
+
+	.print-letter .letter-body table th {
+		background: #f5f5f5;
+		font-weight: 600;
+	}
+
+	.print-letter .letter-signoff {
+		margin-top: 40px;
+	}
+
+	.print-letter .letter-signoff .sign-line {
+		margin-top: 50px;
+		border-top: 1px solid #333;
+		width: 200px;
+		padding-top: 5px;
+		font-size: 10pt;
+		color: #444;
+	}
+
+	.print-letter .letter-footer {
+		margin-top: 40px;
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-end;
+		border-top: 1px solid #ddd;
+		padding-top: 15px;
+	}
+
+	.print-letter .letter-footer .qr-code {
+		text-align: right;
+	}
+
+	.print-letter .letter-footer .qr-code img {
+		width: 80px;
+		height: 80px;
+	}
+
+	.print-letter .letter-footer .footer-text {
+		font-size: 8pt;
+		color: #888;
+	}
+
+	.print-letter .status-cancelled {
+		text-align: center;
+		color: #991b1b;
+		font-weight: bold;
+		font-size: 14pt;
+		padding: 10px 0;
+		border: 2px solid #991b1b;
+		margin-bottom: 20px;
+	}
+
+	.print-letter .status-draft {
+		text-align: center;
+		color: #92400e;
+		font-weight: bold;
+		font-size: 14pt;
+		padding: 10px 0;
+		border: 2px solid #92400e;
+		margin-bottom: 20px;
+	}
+
+	@media print {
+		.print-letter {
+			padding: 0;
+		}
+	}
+</style>
+
+{% for page in layout %}
+<div class="page-break print-letter">
+	<div {% if print_settings and print_settings.repeat_header_footer %} id="header-html" class="hidden-pdf" {% endif %}>
+		{{ add_header(loop.index, layout|len, doc, letter_head, no_letterhead, footer, print_settings) }}
+	</div>
+
+	{%- if doc.meta.is_submittable and doc.docstatus == 2 -%}
+		<div class="status-cancelled">{{ _("CANCELLED") }}</div>
+	{%- endif -%}
+	{%- if doc.meta.is_submittable and doc.docstatus == 0 and (not print_settings or print_settings.add_draft_heading) -%}
+		<div class="status-draft">{{ _("DRAFT") }}</div>
+	{%- endif -%}
+
+	<div class="letter-ref">
+		Ref: {{ doc.name }}
+	</div>
+
+	<div class="letter-date">
+		{{ doc.get_formatted("date") }}
+	</div>
+
+	{% if doc.address_to %}
+	<div class="letter-to">
+		<strong>{{ doc.address_to }}</strong>
+	</div>
+	{% else %}
+	<div class="letter-to">
+		<strong>To Whom It May Concern,</strong>
+	</div>
+	{% endif %}
+
+	{% if doc.subject %}
+	<div class="letter-subject">
+		{{ doc.subject }}
+	</div>
+	{% endif %}
+
+	<div class="letter-body">
+		{{ doc.content or "" }}
+	</div>
+
+	<div class="letter-signoff">
+		<p>Yours faithfully,</p>
+		<p><strong>{{ doc.company }}</strong></p>
+
+		<div class="sign-line">
+			Authorized Signatory
+		</div>
+	</div>
+
+	<div class="letter-footer">
+		<div class="footer-text">
+			{{ doc.name }} | Generated on {{ frappe.utils.formatdate(frappe.utils.nowdate()) }}
+		</div>
+		<div class="qr-code">
+			<img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data={{ qr_data | urlencode }}" alt="QR" />
+		</div>
+	</div>
+
+	{% if footer %}
+	<div {% if print_settings and print_settings.repeat_header_footer %} id="footer-html" class="hidden-pdf" {% endif %}>
+		{{ footer }}
+	</div>
+	{% endif %}
+</div>
+{% endfor %}
