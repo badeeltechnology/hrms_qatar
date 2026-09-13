@@ -391,8 +391,8 @@ def _get_data_for_eval(employee, salary_structure, encashment_date):
 	"""
 	data = frappe._dict()
 
-	# Get Salary Structure Assignment data
-	assignment = frappe.db.get_value(
+	# Get Salary Structure Assignment data (all fields including custom ones)
+	assignment_name = frappe.db.get_value(
 		"Salary Structure Assignment",
 		filters={
 			"employee": employee,
@@ -400,13 +400,12 @@ def _get_data_for_eval(employee, salary_structure, encashment_date):
 			"docstatus": 1,
 			"from_date": ["<=", encashment_date],
 		},
-		fieldname=["base", "variable", "leave_encashment_amount_per_day"],
 		order_by="from_date desc",
-		as_dict=True,
 	)
 
-	if assignment:
-		data.update(assignment)
+	if assignment_name:
+		assignment_doc = frappe.get_cached_doc("Salary Structure Assignment", assignment_name)
+		data.update(assignment_doc.as_dict())
 
 	# Get Employee data
 	employee_doc = frappe.get_cached_doc("Employee", employee)
