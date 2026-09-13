@@ -15,6 +15,8 @@ class VacationSalary(AccountsController):
 	def validate(self):
 		set_employee_name(self)
 		validate_active_employee(self.employee)
+		if not self.currency:
+			self.currency = frappe.db.get_value("Company", self.company, "default_currency")
 		self.calculation_date = self.calculation_date or getdate()
 		self.validate_payroll_date()
 		self.calculate_vacation_salary()

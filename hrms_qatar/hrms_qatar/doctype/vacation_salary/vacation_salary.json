@@ -1,5 +1,6 @@
 {
  "actions": [],
+ "allow_bulk_edit": 1,
  "allow_rename": 1,
  "autoname": "naming_series:",
  "creation": "2026-02-23 22:44:44.975758",
@@ -289,7 +290,6 @@
    "label": "Currency",
    "options": "Currency",
    "print_hide": 1,
-   "read_only": 1,
    "reqd": 1
   },
   {
@@ -371,7 +371,7 @@
    "link_fieldname": "ref_docname"
   }
  ],
- "modified": "2026-05-05 09:45:46.107692",
+ "modified": "2026-09-13 08:08:35.969734",
  "modified_by": "Administrator",
  "module": "Hrms Qatar",
  "name": "Vacation Salary",

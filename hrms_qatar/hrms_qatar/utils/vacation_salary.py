@@ -362,6 +362,14 @@ def evaluate_encashment_formula(employee, salary_structure, encashment_date, for
 		"flt": flt,
 	}
 
+	# Use a defaultdict-like wrapper so missing variables evaluate to 0
+	# instead of raising NameError (handles different salary structures per company)
+	class DefaultDict(dict):
+		def __missing__(self, key):
+			return 0
+
+	data = DefaultDict(data)
+
 	try:
 		result = frappe.safe_eval(formula, whitelisted_globals, data)
 		return flt(result)

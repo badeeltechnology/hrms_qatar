@@ -3,6 +3,15 @@
 
 frappe.ui.form.on("Vacation Salary", {
 	refresh(frm) {
+		// Auto-set currency from company if missing
+		if (frm.doc.company && !frm.doc.currency) {
+			frappe.db.get_value("Company", frm.doc.company, "default_currency", (r) => {
+				if (r && r.default_currency) {
+					frm.set_value("currency", r.default_currency);
+				}
+			});
+		}
+
 		// Set query for vacation_request - only show approved requests for selected employee
 		frm.set_query("vacation_request", function() {
 			return {
@@ -84,8 +93,18 @@ frappe.ui.form.on("Vacation Salary", {
 		// Clear vacation_request when employee changes
 		frm.set_value("vacation_request", null);
 
-		if (frm.doc.employee && frm.doc.calculation_date) {
-			frm.trigger("calculate");
+		if (frm.doc.employee) {
+			if (frm.doc.company && !frm.doc.currency) {
+				frappe.db.get_value("Company", frm.doc.company, "default_currency", (r) => {
+					if (r && r.default_currency) {
+						frm.set_value("currency", r.default_currency);
+					}
+				});
+			}
+
+			if (frm.doc.calculation_date) {
+				frm.trigger("calculate");
+			}
 		}
 	},
 
