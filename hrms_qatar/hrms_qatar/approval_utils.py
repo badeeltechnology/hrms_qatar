@@ -432,13 +432,16 @@ def _submit_source_document(dar):
 			doc.save()
 			doc.submit()
 		except Exception:
+			frappe.db.rollback()
 			frappe.log_error(
 				title="Auto-submit failed after approval",
 				message=f"{dar.reference_doctype} {dar.reference_name}"
 			)
-			frappe.msgprint(
-				_("Approval complete but auto-submit failed. Please submit manually."),
-				indicator="orange",
+			frappe.throw(
+				_("Approval complete but auto-submit failed: {0}").format(
+					frappe.get_traceback(with_context=False).strip().split("\n")[-1]
+				),
+				title=_("Submit Failed"),
 			)
 
 

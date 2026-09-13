@@ -44,10 +44,14 @@ class VacationRequest(Document):
 		self.set_expected_rejoining_date()
 		self.set_last_rejoining_date()
 
-	def on_submit(self):
+	def before_submit(self):
 		if self.status in ["Open", "Cancelled"]:
 			frappe.throw(_("Only Approved or Rejected Vacation Requests can be submitted"))
 
+		if self.status == "Approved":
+			self._resolve_leave_approver()
+
+	def on_submit(self):
 		if self.status == "Approved":
 			self.create_leave_applications()
 
@@ -457,6 +461,28 @@ class VacationRequest(Document):
 		):
 			frappe.throw(_("Self-approval for leaves is not allowed"))
 
+	def _resolve_leave_approver(self):
+		"""Resolve and set a valid leave approver before submit."""
+		if self.leave_approver and self.leave_approver != "None":
+			return
+
+		leave_approver = frappe.db.get_value("Employee", self.employee, "leave_approver")
+		if not leave_approver:
+			department = frappe.db.get_value("Employee", self.employee, "department")
+			if department:
+				leave_approver = frappe.db.get_value(
+					"Department Approver",
+					{"parent": department, "parentfield": "leave_approvers"},
+					"approver"
+				)
+		if not leave_approver:
+			frappe.throw(
+				_("Cannot submit: No Leave Approver found for employee {0}. "
+				  "Please set a Leave Approver on the Employee or Department.").format(self.employee)
+			)
+
+		self.leave_approver = leave_approver
+
 	def create_leave_applications(self):
 		for row in self.leave_details:
 			leave = frappe.new_doc("Leave Application")
@@ -471,7 +497,6 @@ class VacationRequest(Document):
 			leave.follow_via_email = 0
 			leave.flags.ignore_permissions = True
 			leave.insert()
-			leave.save()
 			leave.submit()
 			row.db_set("leave_application", leave.name)
 
