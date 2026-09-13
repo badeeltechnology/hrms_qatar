@@ -10,6 +10,7 @@
   "vacation_salary_section",
   "vacation_salary_component",
   "days_in_year",
+  "vacation_days_based_on",
   "column_break_vacation",
   "vacation_salary_rules",
   "leave_deduction_section",
@@ -51,6 +52,14 @@
    "fieldtype": "Select",
    "label": "Days in Year",
    "options": "365\n360\n335"
+  },
+  {
+   "default": "Service Period Rules",
+   "description": "How to calculate vacation days entitled:<br><b>Service Period Rules</b>: Based on years of service and vacation salary rules<br><b>Vacation Request Leave Days</b>: Based on actual leave days from linked Vacation Request (filtered by Leave Types for Deduction)",
+   "fieldname": "vacation_days_based_on",
+   "fieldtype": "Select",
+   "label": "Vacation Days Based On",
+   "options": "Service Period Rules\nVacation Request Leave Days"
   },
   {
    "fieldname": "column_break_vacation",
@@ -103,7 +112,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-01-24 12:00:00.000000",
+ "modified": "2026-09-13 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Hrms Qatar",
  "name": "HRMS Qatar Settings",

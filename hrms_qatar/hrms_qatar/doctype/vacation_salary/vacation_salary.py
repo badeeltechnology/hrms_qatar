@@ -202,12 +202,18 @@ class VacationSalary(AccountsController):
 
 	@frappe.whitelist()
 	def calculate_vacation_salary(self):
-		"""Calculate vacation salary based on service period and rules."""
+		"""Calculate vacation salary based on settings."""
 		self.set_calculation_start_date()
 		self.set_service_details()
-		self.set_total_service_years()  # For rule matching (from DOJ)
-		self.set_entitlement_from_rules()
-		self.set_encashment_details()  # Calculate already encashed and remaining
+		self.set_total_service_years()
+
+		settings = frappe.get_single("HRMS Qatar Settings")
+		if settings.vacation_days_based_on == "Vacation Request Leave Days" and self.vacation_request:
+			self.set_entitlement_from_vacation_request(settings)
+		else:
+			self.set_entitlement_from_rules()
+
+		self.set_encashment_details()
 		self.set_per_day_rate()
 		self.set_vacation_salary_amount()
 
@@ -298,6 +304,30 @@ class VacationSalary(AccountsController):
 			self.annual_entitlement = 0
 			self.vacation_days_entitled = 0
 			self.calculation_formula = None
+
+	def set_entitlement_from_vacation_request(self, settings):
+		"""Get vacation days from linked Vacation Request's leave details,
+		filtered by leave_deduction_leave_types in settings."""
+		deduction_leave_types = [r.leave_type for r in settings.leave_deduction_leave_types]
+		if not deduction_leave_types:
+			frappe.throw(
+				_("Please configure Leave Types for Deduction in HRMS Qatar Settings "
+				  "when using 'Vacation Request Leave Days' method.")
+			)
+
+		leave_details = frappe.get_all(
+			"Vacation Leave Detail",
+			filters={"parent": self.vacation_request, "leave_type": ["in", deduction_leave_types]},
+			fields=["leave_type", "days"],
+		)
+
+		total_days = sum(flt(r.days) for r in leave_details)
+		leave_types_used = ", ".join(r.leave_type for r in leave_details)
+
+		self.vacation_days_entitled = flt(total_days, 1)
+		self.matched_rule = "Vacation Request"
+		self.annual_entitlement = 0
+		self.calculation_formula = f"From {self.vacation_request}: {leave_types_used} = {self.vacation_days_entitled} days"
 
 	def set_encashment_details(self):
 		"""Calculate days already encashed and remaining days."""
