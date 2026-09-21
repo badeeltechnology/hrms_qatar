@@ -211,6 +211,8 @@ def process_approval_action(reference_doctype, reference_name, action, remarks=N
 		current_row.action_date = now_datetime()
 		current_row.remarks = remarks or ""
 
+		_add_comment_to_source(dar, "Approved", current_row.role_label, current_row.approver_name, remarks)
+
 		# Auto-skip subsequent levels with same approver
 		for row in dar.approvals:
 			if row.level > dar.current_level and row.status == "Pending" and row.approver == user:
@@ -248,6 +250,8 @@ def process_approval_action(reference_doctype, reference_name, action, remarks=N
 		current_row.status = "Rejected"
 		current_row.action_date = now_datetime()
 		current_row.remarks = remarks
+
+		_add_comment_to_source(dar, "Rejected", current_row.role_label, current_row.approver_name, remarks)
 
 		dar.status = "Rejected"
 		dar.current_approver = None
@@ -292,7 +296,10 @@ def hr_override_reject_action(reference_doctype, reference_name, remarks):
 	dar.current_role_label = None
 	dar.save(ignore_permissions=True)
 	_sync_status_to_source(dar)
-	_notify_rejection(dar, dar.approvals[-1])
+
+	reject_row = next((r for r in dar.approvals if r.status == "Rejected"), dar.approvals[-1])
+	_add_comment_to_source(dar, "Rejected", "HR Manager", reject_row.approver_name, "HR Override: {}".format(remarks))
+	_notify_rejection(dar, reject_row)
 
 	frappe.msgprint(_("Rejected by HR override"), alert=True, indicator="red")
 	return dar
@@ -352,6 +359,9 @@ def resend_for_approval(reference_doctype, reference_name):
 	_sync_status_to_source(dar)
 	_create_workflow_action(dar)
 	_notify_next_approver(dar)
+
+	resender_name = frappe.db.get_value("User", frappe.session.user, "full_name")
+	_add_comment_to_source(dar, "Resent", None, resender_name)
 
 	frappe.msgprint(
 		_("Resent for approval. Pending with {0}").format(
@@ -548,6 +558,32 @@ def _ensure_custom_fields(doctype):
 	}).insert(ignore_permissions=True)
 
 	frappe.clear_cache(doctype=doctype)
+
+
+def _add_comment_to_source(dar, action, role_label, approver_name, remarks=None):
+	"""Add a comment on the source document so it appears in the timeline."""
+	if action == "Approved":
+		content = _("{0} ({1}) approved this document").format(
+			frappe.bold(approver_name), role_label
+		)
+		if remarks:
+			content += "<br>" + _("Remarks: {0}").format(remarks)
+	elif action == "Rejected":
+		content = _("{0} ({1}) rejected this document").format(
+			frappe.bold(approver_name), role_label
+		)
+		if remarks:
+			content += "<br>" + _("Reason: {0}").format(remarks)
+	elif action == "Resent":
+		content = _("Approval restarted from Level 1 by {0}").format(
+			frappe.bold(approver_name)
+		)
+	else:
+		return
+
+	frappe.get_doc(dar.reference_doctype, dar.reference_name).add_comment(
+		"Comment", content
+	)
 
 
 # ──────────────────────────────────────────────────────────
