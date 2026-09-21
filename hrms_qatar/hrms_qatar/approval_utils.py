@@ -299,6 +299,72 @@ def hr_override_reject_action(reference_doctype, reference_name, remarks):
 
 
 @frappe.whitelist()
+def resend_for_approval(reference_doctype, reference_name):
+	"""Reset a rejected DAR and restart the approval flow from level 1."""
+	dar = _get_dar(reference_doctype, reference_name)
+	if not dar:
+		frappe.throw(_("No approval request found for this document"))
+
+	if dar.status != "Rejected":
+		frappe.throw(_("Only rejected documents can be resent for approval"))
+
+	doc = frappe.get_doc(reference_doctype, reference_name)
+	if doc.docstatus != 0:
+		frappe.throw(_("Document is already submitted or cancelled"))
+
+	# Complete any leftover open workflow actions
+	_complete_workflow_action(dar)
+
+	# Refresh approval flow levels in case they changed
+	flow = get_approval_flow_for_employee(dar.employee, reference_doctype)
+	if not flow:
+		frappe.throw(
+			_("No active Approval Flow is configured for this employee. Please contact HR.")
+		)
+
+	employee_user = frappe.db.get_value("Employee", dar.employee, "user_id")
+
+	# Reset all approval rows
+	dar.approvals = []
+	for level_row in flow.levels:
+		approver_name = level_row.approver_name or frappe.db.get_value(
+			"User", level_row.approver, "full_name"
+		)
+		dar.append("approvals", {
+			"level": level_row.level,
+			"role_label": level_row.role_label,
+			"approver": level_row.approver,
+			"approver_name": approver_name,
+			"status": "Pending",
+		})
+
+	# Auto-skip levels where approver is the employee
+	for row in dar.approvals:
+		if row.approver == employee_user:
+			row.status = "Skipped"
+			row.action_date = now_datetime()
+			row.remarks = "Auto-skipped (same as applicant)"
+
+	dar.status = "Pending"
+	_advance_to_next_level(dar)
+	dar.save(ignore_permissions=True)
+
+	_sync_status_to_source(dar)
+	_create_workflow_action(dar)
+	_notify_next_approver(dar)
+
+	frappe.msgprint(
+		_("Resent for approval. Pending with {0}").format(
+			frappe.bold(dar.current_approver_name)
+		),
+		alert=True,
+		indicator="blue",
+	)
+
+	return dar
+
+
+@frappe.whitelist()
 def get_approval_data(reference_doctype, reference_name):
 	"""Get approval data for a document — used by the shared JS."""
 	dar = _get_dar(reference_doctype, reference_name)

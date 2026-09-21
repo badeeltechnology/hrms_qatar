@@ -82,6 +82,7 @@ window.ApprovalUI = {
 
 	setup_buttons(frm, data) {
 		frm.page.remove_inner_button(__("Submit for Approval"));
+		frm.page.remove_inner_button(__("Resend for Approval"));
 		frm.page.remove_inner_button(__("Approve"));
 		frm.page.remove_inner_button(__("Reject"));
 		frm.page.remove_inner_button(__("HR Override Reject"), __("Actions"));
@@ -94,6 +95,22 @@ window.ApprovalUI = {
 					args: { reference_doctype: frm.doctype, reference_name: frm.doc.name },
 					freeze: true, freeze_message: __("Submitting..."),
 					callback(r) { if (r?.message) frm.reload_doc(); } });
+			}, null).addClass("btn-primary");
+			return;
+		}
+		if (data && data.status === "Rejected") {
+			frm.add_custom_button(__("Resend for Approval"), () => {
+				frappe.confirm(
+					__("This will reset all approvals and restart from Level 1. Continue?"),
+					() => {
+						frappe.call({
+							method: "hrms_qatar.hrms_qatar.approval_utils.resend_for_approval",
+							args: { reference_doctype: frm.doctype, reference_name: frm.doc.name },
+							freeze: true, freeze_message: __("Resending..."),
+							callback(r) { if (r?.message) frm.reload_doc(); },
+						});
+					}
+				);
 			}, null).addClass("btn-primary");
 			return;
 		}
