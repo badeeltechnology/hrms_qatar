@@ -1,0 +1,356 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-12-08 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "employee",
+  "employee_name",
+  "department",
+  "column_break_emp",
+  "company",
+  "vacation_request",
+  "purpose",
+  "counts_against_entitlement",
+  "status",
+  "travel_section",
+  "ticket_type",
+  "travel_class",
+  "from_airport",
+  "to_airport",
+  "column_break_travel",
+  "departure_date",
+  "return_date",
+  "booking_section",
+  "airline",
+  "pnr",
+  "ticket_number",
+  "booked_through",
+  "column_break_booking",
+  "booking_date",
+  "ticket_cost",
+  "currency",
+  "ticket_file",
+  "entitlement_section",
+  "entitlement_status",
+  "matched_rule",
+  "entitlement_months",
+  "column_break_ent",
+  "last_ticket_date",
+  "entitled_from",
+  "max_ticket_cost",
+  "more_section",
+  "remarks",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "HR-TKT-.YYYY.-",
+   "default": "HR-TKT-.YYYY.-",
+   "reqd": 1,
+   "print_hide": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "options": "Employee",
+   "label": "Employee",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "fetch_from": "employee.employee_name",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "options": "Department",
+   "label": "Department",
+   "fetch_from": "employee.department",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_emp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "options": "Company",
+   "label": "Company",
+   "fetch_from": "employee.company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "vacation_request",
+   "fieldtype": "Link",
+   "options": "Vacation Request",
+   "label": "Vacation Request"
+  },
+  {
+   "fieldname": "purpose",
+   "fieldtype": "Select",
+   "label": "Purpose",
+   "options": "Annual Vacation\nJoining\nFinal Exit\nEmergency\nBusiness Trip\nOther",
+   "default": "Annual Vacation",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "counts_against_entitlement",
+   "fieldtype": "Check",
+   "label": "Counts Against Entitlement",
+   "default": "1",
+   "description": "Untick for tickets the company gives outside the entitlement (joining, final exit, business trip)"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nBooked\nCancelled",
+   "default": "Draft",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "travel_section",
+   "fieldtype": "Section Break",
+   "label": "Travel"
+  },
+  {
+   "fieldname": "ticket_type",
+   "fieldtype": "Select",
+   "label": "Ticket Type",
+   "options": "Return\nOne Way",
+   "default": "Return",
+   "reqd": 1
+  },
+  {
+   "fieldname": "travel_class",
+   "fieldtype": "Select",
+   "label": "Travel Class",
+   "options": "Economy\nPremium Economy\nBusiness",
+   "default": "Economy"
+  },
+  {
+   "fieldname": "from_airport",
+   "fieldtype": "Data",
+   "label": "From Airport",
+   "default": "DOH"
+  },
+  {
+   "fieldname": "to_airport",
+   "fieldtype": "Data",
+   "label": "To Airport"
+  },
+  {
+   "fieldname": "column_break_travel",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "departure_date",
+   "fieldtype": "Date",
+   "label": "Departure Date",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "return_date",
+   "fieldtype": "Date",
+   "label": "Return Date",
+   "depends_on": "eval:doc.ticket_type=='Return'"
+  },
+  {
+   "fieldname": "booking_section",
+   "fieldtype": "Section Break",
+   "label": "Booking"
+  },
+  {
+   "fieldname": "airline",
+   "fieldtype": "Data",
+   "label": "Airline"
+  },
+  {
+   "fieldname": "pnr",
+   "fieldtype": "Data",
+   "label": "PNR / Booking Reference"
+  },
+  {
+   "fieldname": "ticket_number",
+   "fieldtype": "Data",
+   "label": "Ticket Number"
+  },
+  {
+   "fieldname": "booked_through",
+   "fieldtype": "Link",
+   "options": "Supplier",
+   "label": "Booked Through (Travel Agent)"
+  },
+  {
+   "fieldname": "column_break_booking",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "booking_date",
+   "fieldtype": "Date",
+   "label": "Booking Date"
+  },
+  {
+   "fieldname": "ticket_cost",
+   "fieldtype": "Currency",
+   "options": "currency",
+   "label": "Ticket Cost"
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "options": "Currency",
+   "label": "Currency"
+  },
+  {
+   "fieldname": "ticket_file",
+   "fieldtype": "Attach",
+   "label": "Ticket Copy"
+  },
+  {
+   "fieldname": "entitlement_section",
+   "fieldtype": "Section Break",
+   "label": "Entitlement",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "entitlement_status",
+   "fieldtype": "Select",
+   "label": "Entitlement Status",
+   "options": "\nDue\nEarly\nNot Eligible\nNo Rule\nNot Counted",
+   "read_only": 1,
+   "in_list_view": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "matched_rule",
+   "fieldtype": "Data",
+   "label": "Matched Rule",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "entitlement_months",
+   "fieldtype": "Int",
+   "label": "One Ticket Every (Months)",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_ent",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "last_ticket_date",
+   "fieldtype": "Date",
+   "label": "Previous Ticket / Start Date",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "entitled_from",
+   "fieldtype": "Date",
+   "label": "Entitled From",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "max_ticket_cost",
+   "fieldtype": "Currency",
+   "options": "currency",
+   "label": "Max Ticket Cost (Rule)",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "more_section",
+   "fieldtype": "Section Break",
+   "label": "More Info",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "options": "Air Ticket",
+   "label": "Amended From",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hrms Qatar",
+ "name": "Air Ticket",
+ "owner": "Administrator",
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field",
+ "is_submittable": 1,
+ "icon": "fa fa-plane",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR User",
+   "share": 1,
+   "submit": 1,
+   "write": 1,
+   "export": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "search_fields": "employee,employee_name,vacation_request,ticket_number",
+ "title_field": "employee_name",
+ "timeline_field": "employee",
+ "track_changes": 1,
+ "index_web_pages_for_search": 1
+}

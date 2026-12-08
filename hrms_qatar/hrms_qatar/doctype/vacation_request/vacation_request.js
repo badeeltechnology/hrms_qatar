@@ -35,6 +35,7 @@ frappe.ui.form.on("Vacation Request", {
 
 	make_dashboard(frm) {
 		if (!frm.doc.employee) return;
+		frm.trigger("show_air_ticket_entitlement");
 
 		frappe.call({
 			method: "hrms_qatar.hrms_qatar.doctype.vacation_request.vacation_request.get_employee_leave_balance",
@@ -44,6 +45,27 @@ frappe.ui.form.on("Vacation Request", {
 					frm.leave_details = r.message.leave_allocation;
 					frm.trigger("render_leave_balance");
 				}
+			},
+		});
+	},
+
+	show_air_ticket_entitlement(frm) {
+		frappe.call({
+			method: "hrms_qatar.hrms_qatar.utils.air_ticket.get_entitlement_for_form",
+			args: { employee: frm.doc.employee, on_date: frm.doc.from_date || frm.doc.posting_date },
+			callback({ message: e }) {
+				if (!e || e.status === "No Rule") return;
+				const fmt = (d) => (d ? frappe.datetime.str_to_user(d) : "-");
+				const text =
+					e.status === "Not Eligible"
+						? __("Air ticket: not eligible")
+						: e.status === "Due"
+							? __("Air ticket: entitled (due since {0}, {1})", [fmt(e.entitled_from), e.rule])
+							: __("Air ticket: not yet due, entitled from {0} ({1})", [fmt(e.entitled_from), e.rule]);
+				frm.dashboard.set_headline_alert(
+					`<div class="small">${text}</div>`,
+					e.status === "Due" ? "green" : "orange"
+				);
 			},
 		});
 	},

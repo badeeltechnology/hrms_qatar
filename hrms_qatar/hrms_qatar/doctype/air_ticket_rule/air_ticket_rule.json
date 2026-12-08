@@ -1,0 +1,102 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-12-08 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "rule_name",
+  "department",
+  "min_service_years",
+  "max_service_years",
+  "entitlement_months",
+  "ticket_type",
+  "travel_class",
+  "max_ticket_cost",
+  "priority"
+ ],
+ "fields": [
+  {
+   "fieldname": "rule_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Rule Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "options": "Department",
+   "in_list_view": 1,
+   "label": "Department",
+   "description": "Leave blank for all departments"
+  },
+  {
+   "default": "0",
+   "fieldname": "min_service_years",
+   "fieldtype": "Float",
+   "precision": "1",
+   "in_list_view": 1,
+   "label": "Min Service Years",
+   "description": "Minimum years of service (inclusive)"
+  },
+  {
+   "default": "0",
+   "fieldname": "max_service_years",
+   "fieldtype": "Float",
+   "precision": "1",
+   "in_list_view": 1,
+   "label": "Max Service Years",
+   "description": "Maximum years of service (0 = unlimited)"
+  },
+  {
+   "default": "24",
+   "fieldname": "entitlement_months",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "reqd": 1,
+   "label": "One Ticket Every (Months)"
+  },
+  {
+   "default": "Return",
+   "fieldname": "ticket_type",
+   "fieldtype": "Select",
+   "options": "Return\nOne Way",
+   "in_list_view": 1,
+   "label": "Ticket Type"
+  },
+  {
+   "default": "Economy",
+   "fieldname": "travel_class",
+   "fieldtype": "Select",
+   "options": "Economy\nPremium Economy\nBusiness",
+   "label": "Travel Class"
+  },
+  {
+   "fieldname": "max_ticket_cost",
+   "fieldtype": "Currency",
+   "label": "Max Ticket Cost",
+   "description": "Optional. A ticket above this cost shows a warning."
+  },
+  {
+   "default": "0",
+   "fieldname": "priority",
+   "fieldtype": "Int",
+   "label": "Priority",
+   "description": "Lower number = higher priority"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-08 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Hrms Qatar",
+ "name": "Air Ticket Rule",
+ "owner": "Administrator",
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1,
+ "permissions": []
+}

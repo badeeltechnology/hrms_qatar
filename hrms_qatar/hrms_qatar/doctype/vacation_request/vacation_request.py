@@ -54,12 +54,44 @@ class VacationRequest(Document):
 	def on_submit(self):
 		if self.status == "Approved":
 			self.create_leave_applications()
+			self.create_air_ticket()
 
 	def before_cancel(self):
 		self.status = "Cancelled"
 
 	def on_cancel(self):
 		self.cancel_leave_applications()
+		self.remove_draft_air_tickets()
+
+	def create_air_ticket(self):
+		"""Draft Air Ticket for HR to complete when the vacation includes a ticket."""
+		from hrms_qatar.hrms_qatar.doctype.air_ticket.air_ticket import make_air_ticket_from_vacation_request
+
+		ticket = make_air_ticket_from_vacation_request(self)
+		if ticket:
+			frappe.msgprint(
+				_("Draft Air Ticket {0} created. Fill in the booking details and submit it.").format(
+					get_link_to_form("Air Ticket", ticket)
+				),
+				indicator="blue",
+				alert=True,
+			)
+
+	def remove_draft_air_tickets(self):
+		for name in frappe.get_all(
+			"Air Ticket", filters={"vacation_request": self.name, "docstatus": 0}, pluck="name"
+		):
+			frappe.delete_doc("Air Ticket", name, ignore_permissions=True)
+		booked = frappe.get_all(
+			"Air Ticket", filters={"vacation_request": self.name, "docstatus": 1}, pluck="name"
+		)
+		if booked:
+			frappe.msgprint(
+				_("Air Ticket {0} is still booked for this vacation. Cancel it if the ticket was not used.").format(
+					", ".join(get_link_to_form("Air Ticket", n) for n in booked)
+				),
+				indicator="orange",
+			)
 
 	def set_expected_rejoining_date(self):
 		if self.to_date:
