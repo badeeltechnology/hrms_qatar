@@ -5,4 +5,3 @@
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
 hrms_qatar.patches.fix_employee_advance_return_amount
-hrms_qatar.patches.air_ticket.backfill_from_vacation_requests

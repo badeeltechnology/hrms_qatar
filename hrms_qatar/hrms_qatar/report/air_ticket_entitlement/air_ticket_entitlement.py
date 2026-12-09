@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils import getdate
 
-from hrms_qatar.hrms_qatar.utils.air_ticket import get_ticket_entitlement
+from hrms_qatar.hrms_qatar.utils.air_ticket import get_employee_fields, get_ticket_entitlement
 
 
 def execute(filters=None):
@@ -43,12 +43,8 @@ def get_data(filters, on_date):
 		fields=[
 			"name",
 			"employee_name",
-			"department",
-			"date_of_joining",
-			"home_airport",
-			"air_ticket_eligible",
-			"opening_last_ticket_date",
-			"air_ticket_months_override",
+			*get_employee_fields(),
+			*(["home_airport"] if frappe.get_meta("Employee").has_field("home_airport") else []),
 		],
 		order_by="employee_name asc",
 	)
@@ -73,7 +69,7 @@ def get_data(filters, on_date):
 				"employee": emp.name,
 				"employee_name": emp.employee_name,
 				"department": emp.department,
-				"home_airport": emp.home_airport,
+				"home_airport": emp.get("home_airport"),
 				"rule": ent.rule,
 				"months": ent.months,
 				"cycle_start_source": ent.cycle_start_source,

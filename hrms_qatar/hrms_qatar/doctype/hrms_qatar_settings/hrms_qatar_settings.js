@@ -8,6 +8,28 @@ frappe.ui.form.on("HRMS Qatar Settings", {
 	},
 
 	refresh(frm) {
+		frm.add_custom_button(__("Record Past Air Tickets"), () => {
+			frappe.confirm(
+				__("Create booked Air Tickets for every approved Vacation Request marked 'Air Ticket: Provided' or 'One Way' that has no ticket yet? Booking details and cost stay blank."),
+				() =>
+					frappe.call({
+						method: "hrms_qatar.hrms_qatar.utils.air_ticket.record_past_tickets",
+						freeze: true,
+						freeze_message: __("Recording past tickets..."),
+						callback({ message: r }) {
+							if (!r) return;
+							frappe.msgprint(
+								__("{0} past tickets recorded, {1} already recorded or skipped (out of {2} vacation requests).", [
+									r.created,
+									r.skipped,
+									r.found,
+								])
+							);
+						},
+					})
+			);
+		}, __("Air Ticket"));
+
 		frm.trigger("set_employee_field_options");
 		frm.trigger("set_report_field_options");
 	},
